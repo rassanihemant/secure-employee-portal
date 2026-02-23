@@ -1,0 +1,16 @@
+Company created: DCCL (slug: dccl)
+Admin created: admin-dccl / dccl@123
+Sample employee created: DCCL-EMP-001
+Employee login: ahmedkhan / employee@123
+
+
+Company created: TechCorp Solutions (slug: techcorp)
+Admin created: admin-techcorp / techcorp@123
+Sample employee created: TECH-EMP-001
+ Employee login: ali-hassan / employee@123
+ 
+
+ Company created: BuildPro Engineering (slug: buildpro)
+Admin created: admin-buildpro / buildpro@123
+Sample employee created: BUILD-EMP-001
+ Employee login: kamran-malik / employee@123
