@@ -5,19 +5,16 @@ import { sendCardEmail } from "../utils/email.js";
 
 const router = express.Router();
 
-// GET /api/card/:companySlug/:employeeId
-router.get("/:companySlug/:employeeId", async (req, res) => {
+router.get("/:companySlug/:employeeId", (req, res) => {
   try {
     const { companySlug, employeeId } = req.params;
-    const company = await Company.findOne({
-      slug: companySlug,
-      isActive: true,
-    });
+
+    const company = Company.findOne({ slug: companySlug, isActive: true });
     if (!company) return res.status(404).json({ error: "Company not found" });
 
-    const employee = await Employee.findOne({
+    const employee = Employee.findOne({
       employeeId,
-      company: company._id,
+      company: company.id,
       isActive: true,
     });
     if (!employee) return res.status(404).json({ error: "Employee not found" });
@@ -45,24 +42,20 @@ router.get("/:companySlug/:employeeId", async (req, res) => {
   }
 });
 
-// POST /api/card/:companySlug/:employeeId/send-email
 router.post("/:companySlug/:employeeId/send-email", async (req, res) => {
   try {
     const { companySlug, employeeId } = req.params;
-    const company = await Company.findOne({
-      slug: companySlug,
-      isActive: true,
-    });
+
+    const company = Company.findOne({ slug: companySlug, isActive: true });
     if (!company) return res.status(404).json({ error: "Company not found" });
 
-    const employee = await Employee.findOne({
+    const employee = Employee.findOne({
       employeeId,
-      company: company._id,
+      company: company.id,
       isActive: true,
     });
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
-    // Pass full card data so the email can render the actual visual card
     await sendCardEmail({
       to: employee.email,
       firstName: employee.firstName,

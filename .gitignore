@@ -1,5 +1,18 @@
+# Dependencies
 node_modules/
+
+# Environment variables
 .env
+
+# Build folders
 dist/
 build/
+
+# OS files
 .DS_Store
+
+# SQLite database files
+*.db
+*.sqlite
+*.db-shm
+*.db-wal

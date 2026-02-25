@@ -2,6 +2,7 @@ import express from "express";
 import QRCode from "qrcode";
 import Employee from "../models/Employee.js";
 import User from "../models/User.js";
+import Company from "../models/Company.js";
 import {
   authenticate,
   requireAdmin,
@@ -9,18 +10,24 @@ import {
 } from "../middleware/auth.js";
 
 const router = express.Router();
-
 router.use(authenticate, companyIsolation);
 
-// GET /api/employees
+const companyAllowsEmployeeLogin = (companyId) => {
+  const company = Company.findById(companyId);
+  return company?.allowEmployeeLogin !== false;
+};
+
 router.get("/", requireAdmin, async (req, res) => {
   try {
     const { department, search, page = 1, limit = 20 } = req.query;
-    const query = { company: req.companyId, isActive: true };
 
-    if (department) query.department = department;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const total = Employee.countDocuments({ company: req.companyId });
+
+    const findQuery = { company: req.companyId, isActive: true };
+    if (department) findQuery.department = department;
     if (search) {
-      query.$or = [
+      findQuery.$or = [
         { firstName: { $regex: search, $options: "i" } },
         { lastName: { $regex: search, $options: "i" } },
         { employeeId: { $regex: search, $options: "i" } },
@@ -28,34 +35,29 @@ router.get("/", requireAdmin, async (req, res) => {
       ];
     }
 
-    const total = await Employee.countDocuments(query);
-    const employees = await Employee.find(query)
-      .populate("company", "name slug logo themeColor")
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(parseInt(limit));
+    const employees = Employee.find(findQuery, {
+      skip,
+      limit: parseInt(limit),
+    });
 
     res.json({
       employees,
       total,
       page: parseInt(page),
-      pages: Math.ceil(total / limit),
+      pages: Math.ceil(total / parseInt(limit)),
     });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-// GET /api/employees/profile
-router.get("/profile", async (req, res) => {
+router.get("/profile", (req, res) => {
   try {
     if (req.user.role === "admin") {
       return res.status(400).json({ error: "Admins use the dashboard" });
     }
-    const employee = await Employee.findById(req.user.employeeRef).populate(
-      "company",
-      "name slug logo themeColor departments",
-    );
+    const employee = Employee.findById(req.user.employeeRef);
     if (!employee) return res.status(404).json({ error: "Profile not found" });
     res.json({ employee });
   } catch (err) {
@@ -63,13 +65,12 @@ router.get("/profile", async (req, res) => {
   }
 });
 
-router.get("/:id", requireAdmin, async (req, res) => {
+router.get("/:id", requireAdmin, (req, res) => {
   try {
-    const employee = await Employee.findOne({
+    const employee = Employee.findOne({
       _id: req.params.id,
       company: req.companyId,
-    }).populate("company", "name slug logo themeColor");
-
+    });
     if (!employee) return res.status(404).json({ error: "Employee not found" });
     res.json({ employee });
   } catch (err) {
@@ -93,10 +94,8 @@ router.post("/", requireAdmin, async (req, res) => {
     }
 
     if (!employeeData.employeeId) {
-      const company = await (
-        await import("../models/Company.js")
-      ).default.findById(req.companyId);
-      const count = await Employee.countDocuments({ company: req.companyId });
+      const company = Company.findById(req.companyId);
+      const count = Employee.countDocuments({ company: req.companyId });
       employeeData.employeeId = `${company.slug.toUpperCase()}-EMP-${String(count + 1).padStart(3, "0")}`;
     }
 
@@ -104,30 +103,44 @@ router.post("/", requireAdmin, async (req, res) => {
 
     const employee = await Employee.create(employeeData);
 
-    const cardUrl = `${process.env.FRONTEND_URL}/verify/${employee.company.slug || req.user.company.slug}/${employee.employeeId}`;
+    const company = Company.findById(req.companyId);
+    const cardUrl = `${process.env.FRONTEND_URL}/verify/${company.slug}/${employee.employeeId}`;
     const qrCode = await QRCode.toDataURL(cardUrl, {
       errorCorrectionLevel: "H",
       margin: 2,
       color: { dark: "#1a1a2e", light: "#ffffff" },
     });
-    employee.qrCode = qrCode;
-    await employee.save();
 
+    employee.qrCode = qrCode;
+    const saved = Employee.save(employee);
+
+    let userCreated = false;
     if (username && password) {
-      await User.create({
-        username,
-        password,
-        role: "employee",
-        company: req.companyId,
-        employeeRef: employee._id,
-      });
+      if (companyAllowsEmployeeLogin(req.companyId)) {
+        await User.create({
+          username,
+          password,
+          role: "employee",
+          company: req.companyId,
+          employeeRef: saved.id,
+        });
+        userCreated = true;
+      }
     }
 
-    res
-      .status(201)
-      .json({ employee, message: "Employee created successfully" });
+    res.status(201).json({
+      employee: saved,
+      message: "Employee created successfully",
+      ...(username && password && !userCreated
+        ? {
+            loginSkipped:
+              "Employee login accounts are disabled for this company.",
+          }
+        : {}),
+    });
   } catch (err) {
-    if (err.code === 11000) {
+    console.error(err);
+    if (err.message?.includes("UNIQUE")) {
       return res
         .status(400)
         .json({ error: "Employee ID or username already exists" });
@@ -136,41 +149,49 @@ router.post("/", requireAdmin, async (req, res) => {
   }
 });
 
-// PUT /api/employees/:id
 router.put("/:id", requireAdmin, async (req, res) => {
   try {
-    const { username, password, ...updateData } = req.body;
-    const employee = await Employee.findOneAndUpdate(
+    const {
+      username,
+      password,
+      _id,
+      id,
+      company,
+      company_id,
+      fullName,
+      createdAt,
+      updatedAt,
+      ...updateData
+    } = req.body;
+
+    const employee = Employee.findOneAndUpdate(
       { _id: req.params.id, company: req.companyId },
       updateData,
-      { new: true, runValidators: true },
     );
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
-    // Update QR code if needed
     if (!employee.qrCode) {
-      const company = employee.company;
-      const cardUrl = `${process.env.FRONTEND_URL}/verify/${req.user.company.slug}/${employee.employeeId}`;
+      const company = Company.findById(req.companyId);
+      const cardUrl = `${process.env.FRONTEND_URL}/verify/${company.slug}/${employee.employeeId}`;
       employee.qrCode = await QRCode.toDataURL(cardUrl, {
         errorCorrectionLevel: "H",
       });
-      await employee.save();
+      Employee.save(employee);
     }
 
     res.json({ employee, message: "Employee updated successfully" });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: err.message });
   }
 });
 
-// PATCH /api/employees/profile
-router.patch("/profile", async (req, res) => {
+router.patch("/profile", (req, res) => {
   try {
     if (req.user.role === "admin") {
       return res.status(403).json({ error: "Use admin endpoint" });
     }
 
-    // Only allow specific fields
     const allowedFields = [
       "phone",
       "email",
@@ -183,10 +204,9 @@ router.patch("/profile", async (req, res) => {
       if (req.body[field] !== undefined) updateData[field] = req.body[field];
     });
 
-    const employee = await Employee.findByIdAndUpdate(
+    const employee = Employee.findByIdAndUpdate(
       req.user.employeeRef,
       updateData,
-      { new: true },
     );
     res.json({ employee, message: "Profile updated successfully" });
   } catch (err) {
@@ -194,13 +214,11 @@ router.patch("/profile", async (req, res) => {
   }
 });
 
-// DELETE /api/employees/:id
-router.delete("/:id", requireAdmin, async (req, res) => {
+router.delete("/:id", requireAdmin, (req, res) => {
   try {
-    const employee = await Employee.findOneAndUpdate(
+    const employee = Employee.findOneAndUpdate(
       { _id: req.params.id, company: req.companyId },
       { isActive: false },
-      { new: true },
     );
     if (!employee) return res.status(404).json({ error: "Employee not found" });
     res.json({ message: "Employee deactivated successfully" });

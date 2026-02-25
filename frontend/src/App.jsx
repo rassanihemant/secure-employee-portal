@@ -72,10 +72,9 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
 
-        {/* Direct Card View — no OTP required */}
-        <Route path="/:companySlug/hr/:employeeId" element={<CardPage />} />
+        <Route path="/:companySlug/:employeeId" element={<CardPage />} />
 
-        {/* QR Scan target — OTP verification required */}
+        {/* OTP verification required */}
         <Route
           path="/verify/:companySlug/:employeeId"
           element={<VerifyPage />}

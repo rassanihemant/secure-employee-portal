@@ -15,27 +15,30 @@ const loginLimiter = rateLimit({
 router.post("/login", loginLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
+
     if (!username || !password) {
       return res
         .status(400)
         .json({ error: "Username and password are required" });
     }
 
-    const user = await User.findOne({ username }).populate("company");
+    const user = await User.findOne({ username });
+
     if (!user || !user.isActive) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
 
-    const isMatch = await user.comparePassword(password);
+    const isMatch = await User.comparePassword(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
 
-    user.lastLogin = new Date();
-    await user.save();
+    await User.findByIdAndUpdate(user.id, {
+      lastLogin: new Date().toISOString(),
+    });
 
     const token = jwt.sign(
-      { id: user._id, role: user.role, company: user.company._id },
+      { id: user.id, role: user.role, company: user.company_id },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "7d" },
     );
@@ -43,7 +46,8 @@ router.post("/login", loginLimiter, async (req, res) => {
     res.json({
       token,
       user: {
-        id: user._id,
+        id: user.id,
+        _id: user.id,
         username: user.username,
         role: user.role,
         company: user.company,
@@ -51,17 +55,24 @@ router.post("/login", loginLimiter, async (req, res) => {
       },
     });
   } catch (err) {
+    console.error("Login error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
 router.get("/me", authenticate, async (req, res) => {
-  res.json({ user: req.user });
+  try {
+    res.json({ user: User.toJSON(req.user) });
+  } catch (err) {
+    console.error("Fetch /me error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
 });
 
 router.post("/change-password", authenticate, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
+
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ error: "Both passwords required" });
     }
@@ -71,17 +82,16 @@ router.post("/change-password", authenticate, async (req, res) => {
         .json({ error: "Password must be at least 8 characters" });
     }
 
-    const user = await User.findById(req.user._id);
-    const isMatch = await user.comparePassword(currentPassword);
+    const user = await User.findOne({ id: req.user.id });
+    const isMatch = await User.comparePassword(currentPassword, user.password);
     if (!isMatch) {
       return res.status(401).json({ error: "Current password is incorrect" });
     }
-
-    user.password = newPassword;
-    await user.save();
+    await User.save({ ...user, password: newPassword });
 
     res.json({ message: "Password changed successfully" });
   } catch (err) {
+    console.error("Change password error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });

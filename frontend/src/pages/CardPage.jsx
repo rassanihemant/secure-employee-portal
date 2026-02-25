@@ -5,6 +5,91 @@ import toast from "react-hot-toast";
 
 const api = axios.create({ baseURL: "/api" });
 
+// ─── Styles ────────────────────────────────────────────────────────────────
+const STYLES = `
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
+  .cp * { font-family: 'DM Sans', 'Segoe UI', sans-serif; box-sizing: border-box; }
+
+  @keyframes cp-spin    { to { transform: rotate(360deg); } }
+  @keyframes cp-rise    { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes cp-glow    { 0%,100%{opacity:.45} 50%{opacity:.85} }
+  @keyframes cp-flip-in { from { opacity:0; transform: rotateY(-12deg) scale(.97); } to { opacity:1; transform:rotateY(0) scale(1); } }
+
+  .cp-card-wrap {
+    border-radius: 22px; overflow: hidden;
+    box-shadow: 0 32px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.07);
+    animation: cp-flip-in .35s cubic-bezier(.2,0,.2,1);
+    position: relative;
+  }
+
+  .cp-action {
+    flex:1; padding: 13px 16px; border-radius: 14px;
+    border: 1.5px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.1);
+    color: #fff; font-size: 14px; font-weight: 700;
+    font-family: inherit; cursor: pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    backdrop-filter: blur(10px);
+    transition: all .2s ease;
+  }
+  .cp-action:hover:not(:disabled) {
+    background: rgba(255,255,255,.22);
+    border-color: rgba(255,255,255,.4);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(0,0,0,.25);
+  }
+  .cp-action:disabled { opacity:.5; cursor:not-allowed; }
+
+  .cp-pill {
+    display:inline-flex; align-items:center; gap:7px;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.2);
+    backdrop-filter: blur(8px);
+    color:#fff; border-radius:999px;
+    padding:7px 18px; font-size:13px; font-weight:600;
+    font-family:inherit;
+  }
+
+  .cp-tab {
+    padding: 8px 22px; border-radius:999px; border:none;
+    font-size:13px; font-weight:700; cursor:pointer;
+    font-family:inherit; transition:all .2s ease;
+    display:flex; align-items:center; gap:6px;
+  }
+  .cp-tab.on  { background:rgba(255,255,255,.95); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  .cp-tab.off { background:rgba(255,255,255,.12); color:rgba(255,255,255,.75); backdrop-filter:blur(4px); }
+  .cp-tab.off:hover { background:rgba(255,255,255,.2); color:#fff; }
+`;
+
+// ─── Safe date formatter ────────────────────────────────────────────────────
+// Handles ISO strings, timestamps, Date objects, and already-formatted strings
+function formatDate(value) {
+  if (!value) return null;
+  // Already a readable short date string like "01/01/1990" — return as-is
+  if (
+    typeof value === "string" &&
+    /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(value)
+  ) {
+    return value;
+  }
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("en-GB"); // DD/MM/YYYY
+}
+
+// ─── Safe field resolver ─────────────────────────────────────────────────────
+// Tries multiple common field name variations so slight backend naming
+// differences don't silently cause fields to show "—"
+function resolveField(obj, ...keys) {
+  for (const key of keys) {
+    const val = obj?.[key];
+    if (val !== undefined && val !== null && val !== "") return val;
+  }
+  return null;
+}
+
+// ─── Main component ─────────────────────────────────────────────────────────
 export default function CardPage() {
   const { companySlug, employeeId } = useParams();
   const [employee, setEmployee] = useState(null);
@@ -13,15 +98,14 @@ export default function CardPage() {
   const [cardSide, setCardSide] = useState("front");
   const [emailLoading, setEmailLoading] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
-  const cardRef = useRef(null);
 
-  const themeColor = employee?.company?.themeColor || "#1a3a6b";
-  const accentColor = employee?.company?.accentColor || "#c9a84c";
-  const companyLogo = employee?.company?.logo || "";
-  const companyName = employee?.company?.name || "Company";
+  const tc = employee?.company?.themeColor || "#1a3a6b";
+  const ac = employee?.company?.accentColor || "#c9a84c";
+  const logo = employee?.company?.logo || "";
+  const coName = employee?.company?.name || "Company";
 
   useEffect(() => {
-    const load = async () => {
+    (async () => {
       try {
         const { data } = await api.get(`/card/${companySlug}/${employeeId}`);
         setEmployee(data);
@@ -30,10 +114,10 @@ export default function CardPage() {
       } finally {
         setLoading(false);
       }
-    };
-    load();
+    })();
   }, [companySlug, employeeId]);
 
+  // ── Email ────────────────────────────────────────────────────────────────
   const handleSendEmail = async () => {
     setEmailLoading(true);
     try {
@@ -48,285 +132,334 @@ export default function CardPage() {
     }
   };
 
+  // ── PDF ──────────────────────────────────────────────────────────────────
   const handleDownloadPDF = async () => {
     setPdfLoading(true);
     try {
-      const printWindow = window.open("", "_blank");
+      const pw = window.open("", "_blank");
       const joinYear = employee.joiningDate
         ? new Date(employee.joiningDate).getFullYear()
         : new Date().getFullYear();
       const expYear = joinYear + 3;
       const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`;
 
-      const htmlContent = `<!DOCTYPE html>
+      // Resolve fields with fallbacks for PDF
+      const dob = resolveField(
+        employee,
+        "dob",
+        "dateOfBirth",
+        "birthDate",
+        "date_of_birth",
+      );
+      const cnicExpiry = resolveField(
+        employee,
+        "cnicExpiryDate",
+        "cnicExpiry",
+        "cnic_expiry_date",
+        "cnicExp",
+      );
+      const phone = resolveField(
+        employee,
+        "phone",
+        "phoneNumber",
+        "mobile",
+        "contact",
+        "contactNumber",
+        "mobileNumber",
+      );
+      const email = resolveField(
+        employee,
+        "email",
+        "emailAddress",
+        "workEmail",
+        "personalEmail",
+      );
+
+      pw.document.write(`<!DOCTYPE html>
 <html>
 <head>
-  <meta charset="utf-8" />
-  <title>${employee.firstName} ${employee.lastName} — Employee Card</title>
-  <style>
-    @page { size: A4 portrait; margin: 20mm; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, sans-serif; background: #f1f5f9; }
+<meta charset="utf-8"/>
+<title>${employee.firstName} ${employee.lastName} — ID Card</title>
+<style>
+* {
+  -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+  box-sizing: border-box; margin:0; padding:0;
+}
+@page { size: A4 portrait; margin: 16mm; }
+body { font-family: 'Segoe UI', Arial, sans-serif; background:#e8edf2;
+  -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 
-    .page-title {
-      text-align: center;
-      font-size: 13px;
-      color: #64748b;
-      margin-bottom: 18px;
-      font-weight: 600;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-    }
+.pg-title { text-align:center; font-size:13px; color:#475569; margin-bottom:5px;
+  font-weight:700; letter-spacing:.6px; text-transform:uppercase; }
+.pg-sub   { text-align:center; font-size:11px; color:#94a3b8; margin-bottom:20px; }
+.sec-lbl  { text-align:center; font-size:10px; color:#94a3b8; font-weight:700;
+  text-transform:uppercase; letter-spacing:1.5px; margin-bottom:11px; }
 
-    /* ── CARD WRAPPER ── */
-    .card-wrap {
-      width: 85.6mm;
-      margin: 0 auto 24px;
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.22);
-    }
+.card { width:85.6mm; margin:0 auto 26px; border-radius:18px; overflow:hidden;
+  box-shadow: 0 12px 44px rgba(0,0,0,.3); }
 
-    /* ── FRONT ── */
-    .front {
-      background: linear-gradient(145deg, ${themeColor} 0%, ${themeColor}cc 100%);
-      position: relative;
-    }
-    .gold-bar { height: 4px; background: linear-gradient(90deg, ${accentColor}, #fff9, ${accentColor}); }
-    .front-header {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 14px 8px;
-    }
-    .company-name { color: #fff; font-weight: 800; font-size: 10px; line-height: 1.2; }
-    .card-label { color: ${accentColor}; font-size: 6px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-    .valid-label { color: rgba(255,255,255,0.45); font-size: 6px; text-transform: uppercase; letter-spacing: 0.8px; text-align:right; }
-    .valid-value { color: ${accentColor}; font-size: 10px; font-weight: 800; font-family: monospace; text-align:right; }
-    .divider { height: 1px; background: linear-gradient(90deg, transparent, ${accentColor}55, transparent); margin: 0 14px; }
-    .front-body { display: flex; gap: 12px; padding: 10px 14px 12px; }
-    .photo {
-      width: 52px; height: 64px; border-radius: 8px;
-      border: 2px solid ${accentColor};
-      flex-shrink: 0; overflow: hidden;
-      background: rgba(255,255,255,0.1);
-      display: flex; align-items: center; justify-content: center;
-      color: ${accentColor}; font-size: 20px; font-weight: 800;
-    }
-    .photo img { width: 100%; height: 100%; object-fit: cover; }
-    .blood-badge { background: #dc2626; color: #fff; font-size: 7px; font-weight: 800; border-radius: 3px; padding: 2px 0; text-align: center; margin-top: 4px; }
-    .emp-name { color: #fff; font-weight: 800; font-size: 11px; margin-bottom: 1px; }
-    .emp-title { color: ${accentColor}; font-size: 7px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 7px; }
-    .field-label { color: rgba(255,255,255,0.4); font-size: 6px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; }
-    .field-value { color: rgba(255,255,255,0.9); font-size: 8px; font-weight: 600; margin-bottom: 4px; }
-    .field-mono { font-family: monospace; }
-    .front-footer {
-      background: rgba(0,0,0,0.22); padding: 5px 14px;
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    .footer-mono { font-family: monospace; font-size: 6px; color: rgba(255,255,255,0.35); letter-spacing: 1.5px; }
-    .chip { width: 22px; height: 16px; background: linear-gradient(135deg,${accentColor},#fff8); border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); }
+.front-bg {
+  background: linear-gradient(145deg, ${tc} 0%, ${tc}cc 100%) !important;
+  -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+}
+.gold { height:5px;
+  background: linear-gradient(90deg,${ac},rgba(255,255,255,.55),${ac}) !important;
+  -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 
-    /* ── BACK ── */
-    .back { background: #f8fafc; }
-    .mag-strip { height: 28px; background: linear-gradient(180deg,#111 0%,#222 50%,#111 100%); margin: 10px 0; }
-    .back-body { display: flex; gap: 10px; padding: 0 14px 12px; }
-    .sig-box { flex: 1; background: white; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px; }
-    .sig-label { font-size: 6px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; }
-    .sig-name { font-family: Georgia,serif; font-style: italic; font-size: 15px; color: ${themeColor}; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
-    .sig-title { font-size: 7px; color: #94a3b8; margin-top: 3px; }
-    .qr-box { flex-shrink: 0; background: white; padding: 5px; border-radius: 6px; border: 2px solid ${themeColor}; align-self: flex-start; }
-    .qr-box img { width: 60px; height: 60px; display: block; }
-    .qr-label { font-size: 6px; text-align: center; color: #94a3b8; margin-top: 2px; font-weight: 700; text-transform: uppercase; }
-    .back-info { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 10px; padding: 0 14px 10px; }
-    .back-field-label { font-size: 6px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 700; margin-bottom: 1px; }
-    .back-field-value { font-size: 8px; color: #1e293b; font-weight: 700; }
-    .emergency { margin: 0 14px 10px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 7px 10px; }
-    .em-label { font-size: 6px; color: #ef4444; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
-    .em-value { font-size: 8px; color: #7f1d1d; font-weight: 700; margin-top: 2px; }
-    .back-footer {
-      background: ${themeColor}; padding: 7px 14px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .back-footer-text { font-size: 6px; color: rgba(255,255,255,0.6); line-height: 1.7; max-width: 70%; }
-    .back-footer-accent { color: ${accentColor}; font-weight: 700; }
-    .card-no-label { font-size: 6px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.6px; text-align:right; }
-    .card-no-value { font-size: 8px; color: ${accentColor}; font-family: monospace; font-weight: 700; text-align:right; }
+.f-head { display:flex; align-items:center; justify-content:space-between; padding:12px 16px 10px; }
+.co-name { color:#fff !important; font-weight:800; font-size:11px; line-height:1.2; }
+.co-sub  { color:${ac} !important; font-size:6.5px; font-weight:700; text-transform:uppercase; letter-spacing:1.2px; }
+.vt-lbl  { color:rgba(255,255,255,.4) !important; font-size:6.5px; text-transform:uppercase; letter-spacing:.8px; text-align:right; }
+.vt-val  { color:${ac} !important; font-size:11px; font-weight:800; font-family:monospace; text-align:right; }
+.divider { height:1px; background:linear-gradient(90deg,transparent,${ac}55,transparent) !important;
+  margin:0 16px; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
 
-    /* section divider between front and back */
-    .section-label {
-      text-align: center; font-size: 10px; color: #94a3b8;
-      font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
-      margin-bottom: 10px;
-    }
-  </style>
+.f-body { display:flex; gap:13px; padding:11px 16px 14px; }
+.photo  { width:60px; height:74px; border-radius:9px; border:2px solid ${ac} !important;
+  flex-shrink:0; overflow:hidden;
+  background:rgba(255,255,255,.1) !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  display:flex; align-items:center; justify-content:center;
+  color:${ac} !important; font-size:22px; font-weight:800; }
+.photo img { width:100%; height:100%; object-fit:cover; }
+.blood { background:#dc2626 !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  color:#fff !important; font-size:7px; font-weight:800; border-radius:4px; padding:2px 0; text-align:center; margin-top:4px; }
+.e-name  { color:#fff !important; font-weight:800; font-size:12px; margin-bottom:1px; }
+.e-title { color:${ac} !important; font-size:7.5px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; margin-bottom:9px; }
+.fl  { color:rgba(255,255,255,.4) !important; font-size:6.5px; text-transform:uppercase; letter-spacing:.9px; font-weight:700; }
+.fv  { color:rgba(255,255,255,.92) !important; font-size:9px; font-weight:600; margin-bottom:5px; }
+
+.f-foot {
+  background:rgba(0,0,0,.28) !important;
+  -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  padding:6px 16px; display:flex; align-items:center; justify-content:space-between; }
+.mono { font-family:monospace; font-size:6.5px; color:rgba(255,255,255,.35) !important; letter-spacing:1.5px; }
+.chip { width:24px; height:17px;
+  background:linear-gradient(135deg,${ac},rgba(255,255,255,.55)) !important;
+  -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  border-radius:3px; border:1px solid rgba(255,255,255,.2); }
+
+.back-bg { background:#f8fafc !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+.mag { height:32px;
+  background:linear-gradient(180deg,#111 0%,#222 50%,#111 100%) !important;
+  -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; margin:12px 0; }
+
+.b-body { display:flex; gap:10px; padding:0 16px 12px; }
+.sig-box { flex:1; background:#fff !important; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; }
+.sig-lbl { font-size:6.5px; color:#94a3b8 !important; text-transform:uppercase; letter-spacing:1px; margin-bottom:5px; }
+.sig-name{ font-family:Georgia,serif; font-style:italic; font-size:17px; color:${tc} !important; border-bottom:1px solid #cbd5e1; padding-bottom:3px; }
+.sig-sub { font-size:7.5px; color:#94a3b8 !important; margin-top:3px; }
+.qr-box  { flex-shrink:0; background:#fff !important; padding:5px; border-radius:8px;
+  border:2px solid ${tc} !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  align-self:flex-start; }
+.qr-box img { width:66px; height:66px; display:block; }
+.qr-lbl { font-size:6.5px; text-align:center; color:#94a3b8 !important; margin-top:2px;
+  font-weight:700; text-transform:uppercase; }
+
+.b-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px 10px; padding:0 16px 10px; }
+.bfl { font-size:6.5px; color:#94a3b8 !important; text-transform:uppercase; letter-spacing:.7px; font-weight:700; margin-bottom:1px; }
+.bfv { font-size:9px; color:#1e293b !important; font-weight:700; }
+
+.ec  { margin:0 16px 10px;
+  background:#fef2f2 !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  border:1px solid #fecaca; border-radius:7px; padding:7px 10px; }
+.ec-lbl { font-size:6.5px; color:#ef4444 !important; font-weight:700; text-transform:uppercase; letter-spacing:.7px; }
+.ec-val { font-size:9px; color:#7f1d1d !important; font-weight:700; margin-top:2px; }
+
+.b-foot {
+  background:${tc} !important;
+  -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  padding:8px 16px; display:flex; justify-content:space-between; align-items:center; }
+.b-foot-txt   { font-size:7px; color:rgba(255,255,255,.65) !important; line-height:1.8; max-width:70%; }
+.b-foot-ac    { color:${ac} !important; font-weight:700; }
+.cn-lbl { font-size:7px; color:rgba(255,255,255,.4) !important; text-transform:uppercase; letter-spacing:.7px; text-align:right; }
+.cn-val { font-size:9px; color:${ac} !important; font-family:monospace; font-weight:700; text-align:right; }
+</style>
 </head>
 <body>
+<p class="pg-title">${employee.firstName} ${employee.lastName} &mdash; Official Employee ID Card</p>
+<p class="pg-sub">${coName} &middot; ${employee.department}</p>
 
-  <p class="page-title">${employee.firstName} ${employee.lastName} &mdash; Official Employee ID Card</p>
-
-  <!-- ═══════════ FRONT ═══════════ -->
-  <p class="section-label">&#x1F4B3; Front Side</p>
-  <div class="card-wrap front">
-    <div class="gold-bar"></div>
-    <div class="front-header">
-      <div>
-        ${companyLogo ? `<img src="${companyLogo}" style="height:18px;max-width:36px;object-fit:contain;background:white;padding:2px 4px;border-radius:3px;display:block;margin-bottom:3px;" />` : ""}
-        <div class="company-name">${companyName}</div>
-        <div class="card-label">Official Employee ID Card</div>
-      </div>
-      <div>
-        <div class="valid-label">Valid Thru</div>
-        <div class="valid-value">${String(joinYear).slice(2)}/${String(expYear).slice(2)}</div>
-      </div>
+<!-- FRONT -->
+<p class="sec-lbl">&#x1F4B3; Front Side</p>
+<div class="card">
+<div class="front-bg">
+  <div class="gold"></div>
+  <div class="f-head">
+    <div>
+      ${logo ? `<img src="${logo}" style="height:20px;max-width:44px;object-fit:contain;background:white;padding:2px 5px;border-radius:4px;display:block;margin-bottom:4px;"/>` : ""}
+      <div class="co-name">${coName}</div>
+      <div class="co-sub">Official Employee ID Card</div>
     </div>
-    <div class="divider"></div>
-    <div class="front-body">
-      <div>
-        <div class="photo">
-          ${employee.profilePicture ? `<img src="${employee.profilePicture}" />` : initials}
-        </div>
-        ${employee.bloodGroup ? `<div class="blood-badge">&#x1FA78; ${employee.bloodGroup}</div>` : ""}
-      </div>
-      <div style="flex:1;">
-        <div class="emp-name">${employee.firstName} ${employee.lastName}</div>
-        <div class="emp-title">${employee.jobTitle}</div>
-        <div class="field-label">Employee ID</div>
-        <div class="field-value field-mono">${employee.employeeId}</div>
-        <div class="field-label">Department</div>
-        <div class="field-value">${employee.department}</div>
-        <div class="field-label">Joining Date</div>
-        <div class="field-value">${employee.joiningDate ? new Date(employee.joiningDate).toLocaleDateString("en-GB") : "—"}</div>
-      </div>
-    </div>
-    <div class="front-footer">
-      <div class="footer-mono">${employee.employeeId} &middot; ${companyName.toUpperCase()}</div>
-      <div class="chip"></div>
-      <div class="footer-mono">Authorized Personnel Only</div>
+    <div>
+      <div class="vt-lbl">Valid Thru</div>
+      <div class="vt-val">${String(joinYear).slice(2)}/${String(expYear).slice(2)}</div>
     </div>
   </div>
-
-  <!-- ═══════════ BACK ═══════════ -->
-  <p class="section-label" style="margin-top:8px;">&#x1F4C4; Back Side</p>
-  <div class="card-wrap back">
-    <div class="gold-bar"></div>
-    <div class="mag-strip"></div>
-    <div class="back-body">
-      <div class="sig-box">
-        <div class="sig-label">Authorized Signature</div>
-        <div class="sig-name">${employee.firstName} ${employee.lastName}</div>
-        <div class="sig-title">${employee.jobTitle}</div>
+  <div class="divider"></div>
+  <div class="f-body">
+    <div>
+      <div class="photo">
+        ${employee.profilePicture ? `<img src="${employee.profilePicture}"/>` : initials}
       </div>
-      ${
-        employee.qrCode
-          ? `
-      <div class="qr-box">
-        <img src="${employee.qrCode}" alt="QR Code" />
-        <div class="qr-label">Scan to Verify</div>
-      </div>`
-          : ""
-      }
+      ${employee.bloodGroup ? `<div class="blood">&#x1FA78; ${employee.bloodGroup}</div>` : ""}
     </div>
-    <div class="back-info">
-      <div>
-        <div class="back-field-label">Blood Group</div>
-        <div class="back-field-value">${employee.bloodGroup || "N/A"}</div>
-      </div>
-      <div>
-        <div class="back-field-label">Date of Birth</div>
-        <div class="back-field-value">${employee.dob ? new Date(employee.dob).toLocaleDateString("en-GB") : "—"}</div>
-      </div>
-      <div>
-        <div class="back-field-label">CNIC Expiry</div>
-        <div class="back-field-value">${employee.cnicExpiryDate ? new Date(employee.cnicExpiryDate).toLocaleDateString("en-GB") : "—"}</div>
-      </div>
-      <div>
-        <div class="back-field-label">Phone</div>
-        <div class="back-field-value">${employee.phone || "—"}</div>
-      </div>
-      <div>
-        <div class="back-field-label">Email</div>
-        <div class="back-field-value">${employee.email ? employee.email.split("@")[0] + "@..." : "—"}</div>
-      </div>
-      <div>
-        <div class="back-field-label">Department</div>
-        <div class="back-field-value">${employee.department || "—"}</div>
-      </div>
+    <div style="flex:1">
+      <div class="e-name">${employee.firstName} ${employee.lastName}</div>
+      <div class="e-title">${employee.jobTitle}</div>
+      <div class="fl">Employee ID</div><div class="fv" style="font-family:monospace">${employee.employeeId}</div>
+      <div class="fl">Department</div><div class="fv">${employee.department}</div>
+      <div class="fl">Joining Date</div><div class="fv">${employee.joiningDate ? new Date(employee.joiningDate).toLocaleDateString("en-GB") : "—"}</div>
+    </div>
+  </div>
+  <div class="f-foot">
+    <div class="mono">${employee.employeeId} &middot; ${coName.toUpperCase()}</div>
+    <div class="chip"></div>
+    <div class="mono">Authorized Personnel Only</div>
+  </div>
+</div>
+</div>
+
+<!-- BACK -->
+<p class="sec-lbl" style="margin-top:10px;">&#x1F4C4; Back Side</p>
+<div class="card">
+<div class="back-bg">
+  <div class="gold"></div>
+  <div class="mag"></div>
+  <div class="b-body">
+    <div class="sig-box">
+      <div class="sig-lbl">Authorized Signature</div>
+      <div class="sig-name">${employee.firstName} ${employee.lastName}</div>
+      <div class="sig-sub">${employee.jobTitle}</div>
     </div>
     ${
-      employee.emergencyContact?.name
+      employee.qrCode
         ? `
-    <div class="emergency">
-      <div class="em-label">&#x1F6A8; Emergency Contact</div>
-      <div class="em-value">${employee.emergencyContact.name} (${employee.emergencyContact.relation}) &mdash; ${employee.emergencyContact.phone}</div>
+    <div class="qr-box">
+      <img src="${employee.qrCode}" alt="QR"/>
+      <div class="qr-lbl">Scan to Verify</div>
     </div>`
         : ""
     }
-    <div class="back-footer">
-      <div class="back-footer-text">
-        This card is the property of <span class="back-footer-accent">${companyName}</span>.
-        If found, please return to HR. Not transferable.
-      </div>
-      <div>
-        <div class="card-no-label">Card No.</div>
-        <div class="card-no-value">${employee.employeeId}</div>
-      </div>
+  </div>
+  <div class="b-grid">
+    <div><div class="bfl">Blood Group</div><div class="bfv">${employee.bloodGroup || "N/A"}</div></div>
+    <div><div class="bfl">Department</div><div class="bfv">${employee.department || "—"}</div></div>
+  </div>
+  ${
+    employee.emergencyContact?.name
+      ? `
+  <div class="ec">
+    <div class="ec-lbl">&#x1F6A8; Emergency Contact</div>
+    <div class="ec-val">${employee.emergencyContact.name} (${employee.emergencyContact.relation}) &mdash; ${employee.emergencyContact.phone}</div>
+  </div>`
+      : ""
+  }
+  <div class="b-foot">
+    <div class="b-foot-txt">This card is the property of <span class="b-foot-ac">${coName}</span>. If found, return to HR. Not transferable.</div>
+    <div>
+      <div class="cn-lbl">Card No.</div>
+      <div class="cn-val">${employee.employeeId}</div>
     </div>
   </div>
-
-</body>
-</html>`;
-
-      printWindow.document.write(htmlContent);
-      printWindow.document.close();
-      printWindow.onload = () => {
-        printWindow.print();
-        setTimeout(() => printWindow.close(), 1500);
+</div>
+</div>
+</body></html>`);
+      pw.document.close();
+      pw.onload = () => {
+        pw.print();
+        setTimeout(() => pw.close(), 1500);
       };
-    } catch (err) {
+    } catch {
       toast.error("Failed to generate PDF");
     } finally {
       setPdfLoading(false);
     }
   };
 
-  if (loading) {
+  // ── States ───────────────────────────────────────────────────────────────
+  if (loading)
     return (
-      <PageWrap color="#1a3a6b">
+      <Shell tc="#1a3a6b">
         <div style={{ textAlign: "center", color: "white" }}>
-          <Spinner size={48} />
-          <p style={{ marginTop: 16, opacity: 0.8 }}>Loading Card...</p>
+          <Spin size={44} />
+          <p
+            style={{
+              marginTop: 14,
+              opacity: 0.65,
+              fontSize: 13,
+              fontFamily: "'DM Sans',sans-serif",
+            }}
+          >
+            Loading card…
+          </p>
         </div>
-      </PageWrap>
+      </Shell>
     );
-  }
 
-  if (error) {
+  if (error)
     return (
-      <PageWrap color="#dc2626">
+      <Shell tc="#0f172a">
         <div
           style={{
-            background: "white",
-            borderRadius: 16,
-            padding: 40,
+            background: "rgba(255,255,255,.07)",
+            backdropFilter: "blur(16px)",
+            border: "1px solid rgba(255,255,255,.12)",
+            borderRadius: 22,
+            padding: "40px 36px",
             textAlign: "center",
             maxWidth: 360,
           }}
         >
-          <div style={{ fontSize: 56, marginBottom: 12 }}>❌</div>
-          <h2
+          <div
             style={{
-              fontSize: 20,
-              fontWeight: 800,
-              color: "#0f172a",
-              marginBottom: 8,
+              width: 60,
+              height: 60,
+              borderRadius: 16,
+              background: "rgba(239,68,68,.15)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              margin: "0 auto 16px",
             }}
           >
-            Not Found
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#ef4444"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="15" y1="9" x2="9" y2="15" />
+              <line x1="9" y1="9" x2="15" y2="15" />
+            </svg>
+          </div>
+          <h2
+            style={{
+              fontSize: 18,
+              fontWeight: 800,
+              color: "#fff",
+              margin: "0 0 8px",
+              fontFamily: "'DM Sans',sans-serif",
+            }}
+          >
+            Card Not Found
           </h2>
-          <p style={{ color: "#64748b", fontSize: 14 }}>{error}</p>
+          <p
+            style={{
+              color: "rgba(255,255,255,.45)",
+              fontSize: 13,
+              fontFamily: "'DM Sans',sans-serif",
+            }}
+          >
+            {error}
+          </p>
         </div>
-      </PageWrap>
+      </Shell>
     );
-  }
 
   const joinYear = employee.joiningDate
     ? new Date(employee.joiningDate).getFullYear()
@@ -335,607 +468,705 @@ export default function CardPage() {
   const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`;
 
   return (
-    <PageWrap color={themeColor}>
-      <div style={{ width: "100%", maxWidth: 480 }}>
-        {/* Page Title */}
-        <div style={{ textAlign: "center", marginBottom: 20 }}>
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              background: "rgba(255,255,255,0.15)",
-              color: "white",
-              borderRadius: 20,
-              padding: "6px 16px",
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            🪪 Digital Employee Card
+    <Shell tc={tc}>
+      <div className="cp" style={{ width: "100%", maxWidth: 440, "--tc": tc }}>
+        <style>{STYLES}</style>
+
+        {/* ── Badge ───────────────────────────────────────────────── */}
+        <div
+          style={{
+            textAlign: "center",
+            marginBottom: 18,
+            animation: "cp-rise .3s ease-out",
+          }}
+        >
+          <span className="cp-pill">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={ac}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <line x1="2" y1="10" x2="22" y2="10" />
+            </svg>
+            Digital Employee ID Card
           </span>
         </div>
 
-        {/* Front / Back Toggle */}
+        {/* ── Name ────────────────────────────────────────────────── */}
+        <div
+          style={{
+            textAlign: "center",
+            marginBottom: 20,
+            animation: "cp-rise .32s ease-out .04s both",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 24,
+              fontWeight: 800,
+              color: "#fff",
+              letterSpacing: "-.02em",
+            }}
+          >
+            {employee.firstName} {employee.lastName}
+          </div>
+          <div
+            style={{
+              fontSize: 13,
+              color: "rgba(255,255,255,.5)",
+              marginTop: 4,
+            }}
+          >
+            {employee.jobTitle} &nbsp;·&nbsp; {employee.department}
+          </div>
+        </div>
+
+        {/* ── Toggle ──────────────────────────────────────────────── */}
         <div
           style={{
             display: "flex",
             gap: 6,
-            marginBottom: 16,
             justifyContent: "center",
+            marginBottom: 18,
           }}
         >
-          {["front", "back"].map((s) => (
+          {[
+            { id: "front", label: "Front", icon: <CardFrontIcon /> },
+            { id: "back", label: "Back", icon: <CardBackIcon /> },
+          ].map(({ id, label, icon }) => (
             <button
-              key={s}
-              onClick={() => setCardSide(s)}
-              style={{
-                padding: "7px 22px",
-                borderRadius: 20,
-                border: "none",
-                cursor: "pointer",
-                background: cardSide === s ? "white" : "rgba(255,255,255,0.18)",
-                color: cardSide === s ? themeColor : "white",
-                fontWeight: 700,
-                fontSize: 13,
-                transition: "all 0.2s",
-              }}
+              key={id}
+              className={`cp-tab ${cardSide === id ? "on" : "off"}`}
+              style={cardSide === id ? { color: tc } : {}}
+              onClick={() => setCardSide(id)}
             >
-              {s === "front" ? "🪪 Front" : "🔲 Back"}
+              {icon}
+              {label}
             </button>
           ))}
         </div>
 
-        {/* ─── FRONT OF CARD ─── */}
-        {cardSide === "front" && (
-          <div
-            ref={cardRef}
-            style={{
-              background: `linear-gradient(145deg, ${themeColor} 0%, ${themeColor}dd 100%)`,
-              borderRadius: 18,
-              overflow: "hidden",
-              boxShadow: "0 24px 64px rgba(0,0,0,0.4)",
-              fontFamily: "Arial, sans-serif",
-              position: "relative",
-            }}
-          >
-            {/* Gold strip */}
-            <div
-              style={{
-                height: 5,
-                background: `linear-gradient(90deg, ${accentColor}, #fff8, ${accentColor})`,
-              }}
-            />
-
-            {/* Decorative circles */}
-            <div
-              style={{
-                position: "absolute",
-                top: -40,
-                right: -40,
-                width: 160,
-                height: 160,
-                borderRadius: "50%",
-                background: "rgba(255,255,255,0.04)",
-                pointerEvents: "none",
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                bottom: -30,
-                left: -30,
-                width: 120,
-                height: 120,
-                borderRadius: "50%",
-                background: "rgba(255,255,255,0.04)",
-                pointerEvents: "none",
-              }}
-            />
-
-            {/* Header: Company + Valid Thru */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "16px 20px 12px",
-                position: "relative",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                {companyLogo ? (
-                  <img
-                    src={companyLogo}
-                    alt={companyName}
-                    style={{
-                      height: 38,
-                      maxWidth: 80,
-                      objectFit: "contain",
-                      borderRadius: 6,
-                      background: "white",
-                      padding: "3px 6px",
-                    }}
-                    onError={(e) => {
-                      e.target.style.display = "none";
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: 38,
-                      height: 38,
-                      background: `linear-gradient(135deg, ${accentColor}, ${accentColor}aa)`,
-                      borderRadius: 8,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 18,
-                    }}
-                  >
-                    🏛
-                  </div>
-                )}
-                <div>
-                  <div
-                    style={{
-                      color: "white",
-                      fontWeight: 800,
-                      fontSize: 15,
-                      lineHeight: 1.1,
-                    }}
-                  >
-                    {companyName}
-                  </div>
-                  <div
-                    style={{
-                      color: accentColor,
-                      fontSize: 8,
-                      fontWeight: 700,
-                      textTransform: "uppercase",
-                      letterSpacing: "1.5px",
-                    }}
-                  >
-                    Official Employee ID Card
-                  </div>
-                </div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div
-                  style={{
-                    color: "rgba(255,255,255,0.4)",
-                    fontSize: 7,
-                    textTransform: "uppercase",
-                    letterSpacing: "1px",
-                  }}
-                >
-                  Valid Thru
-                </div>
-                <div
-                  style={{
-                    color: accentColor,
-                    fontSize: 12,
-                    fontWeight: 800,
-                    fontFamily: "monospace",
-                  }}
-                >
-                  {String(joinYear).slice(2)}/{String(expYear).slice(2)}
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                height: 1,
-                background: `linear-gradient(90deg, transparent, ${accentColor}66, transparent)`,
-                margin: "0 20px",
-              }}
-            />
-
-            {/* Body: Photo + Info */}
-            <div
-              style={{
-                display: "flex",
-                gap: 16,
-                padding: "14px 20px 16px",
-                position: "relative",
-              }}
-            >
-              <div style={{ flexShrink: 0 }}>
-                {employee.profilePicture ? (
-                  <img
-                    src={employee.profilePicture}
-                    alt="Photo"
-                    style={{
-                      width: 88,
-                      height: 108,
-                      objectFit: "cover",
-                      borderRadius: 10,
-                      border: `2px solid ${accentColor}`,
-                      boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: 88,
-                      height: 108,
-                      borderRadius: 10,
-                      border: `2px solid ${accentColor}`,
-                      background: "rgba(255,255,255,0.1)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: accentColor,
-                      fontSize: 30,
-                      fontWeight: 800,
-                    }}
-                  >
-                    {initials}
-                  </div>
-                )}
-                {employee.bloodGroup && (
-                  <div
-                    style={{
-                      marginTop: 5,
-                      background: "#dc2626",
-                      color: "white",
-                      fontSize: 9,
-                      fontWeight: 800,
-                      borderRadius: 4,
-                      padding: "2px 0",
-                      textAlign: "center",
-                    }}
-                  >
-                    🩸 {employee.bloodGroup}
-                  </div>
-                )}
-              </div>
-
-              <div style={{ flex: 1 }}>
-                <div
-                  style={{
-                    color: "white",
-                    fontWeight: 800,
-                    fontSize: 16,
-                    lineHeight: 1.2,
-                    marginBottom: 2,
-                  }}
-                >
-                  {employee.firstName} {employee.lastName}
-                </div>
-                <div
-                  style={{
-                    color: accentColor,
-                    fontSize: 10,
-                    fontWeight: 600,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.8px",
-                    marginBottom: 10,
-                  }}
-                >
-                  {employee.jobTitle}
-                </div>
-                {[
-                  {
-                    label: "Employee ID",
-                    value: employee.employeeId,
-                    mono: true,
-                  },
-                  { label: "Department", value: employee.department },
-                  {
-                    label: "Joining Date",
-                    value: employee.joiningDate
-                      ? new Date(employee.joiningDate).toLocaleDateString(
-                          "en-GB",
-                        )
-                      : "—",
-                  },
-                ].map((row) => (
-                  <div key={row.label} style={{ marginBottom: 6 }}>
-                    <div
-                      style={{
-                        color: "rgba(255,255,255,0.4)",
-                        fontSize: 7,
-                        textTransform: "uppercase",
-                        letterSpacing: "1px",
-                        fontWeight: 700,
-                      }}
-                    >
-                      {row.label}
-                    </div>
-                    <div
-                      style={{
-                        color: "rgba(255,255,255,0.9)",
-                        fontSize: 10,
-                        fontWeight: 600,
-                        fontFamily: row.mono ? "monospace" : "inherit",
-                      }}
-                    >
-                      {row.value}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Footer bar */}
-            <div
-              style={{
-                background: "rgba(0,0,0,0.25)",
-                padding: "8px 20px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "monospace",
-                  fontSize: 8,
-                  color: "rgba(255,255,255,0.4)",
-                  letterSpacing: "2px",
-                }}
-              >
-                {employee.employeeId} · {companyName.toUpperCase()}
-              </div>
-              <div
-                style={{
-                  width: 26,
-                  height: 18,
-                  background: `linear-gradient(135deg, ${accentColor}, #fff8)`,
-                  borderRadius: 3,
-                  border: "1px solid rgba(255,255,255,0.2)",
-                }}
+        {/* ── Card ────────────────────────────────────────────────── */}
+        <div style={{ animation: "cp-rise .38s ease-out .08s both" }}>
+          {cardSide === "front" ? (
+            <div className="cp-card-wrap">
+              <FrontFace
+                e={employee}
+                tc={tc}
+                ac={ac}
+                logo={logo}
+                coName={coName}
+                joinYear={joinYear}
+                expYear={expYear}
+                initials={initials}
               />
-              <div
-                style={{
-                  fontSize: 7,
-                  color: "rgba(255,255,255,0.35)",
-                  textTransform: "uppercase",
-                  letterSpacing: "1px",
-                }}
-              >
-                Authorized Personnel Only
-              </div>
             </div>
-          </div>
-        )}
-
-        {/* ─── BACK OF CARD ─── */}
-        {cardSide === "back" && (
-          <div
-            style={{
-              background: "#f1f5f9",
-              borderRadius: 18,
-              overflow: "hidden",
-              boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-              fontFamily: "Arial, sans-serif",
-            }}
-          >
-            <div
-              style={{
-                height: 5,
-                background: `linear-gradient(90deg, ${accentColor}, #fff8, ${accentColor})`,
-              }}
-            />
-            <div
-              style={{
-                height: 36,
-                background:
-                  "linear-gradient(180deg, #111 0%, #222 50%, #111 100%)",
-                margin: "12px 0",
-              }}
-            />
-
-            <div style={{ display: "flex", gap: 12, padding: "0 18px 14px" }}>
-              <div
-                style={{
-                  flex: 1,
-                  background: "white",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: 8,
-                  padding: "8px 12px",
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 7,
-                    color: "#94a3b8",
-                    textTransform: "uppercase",
-                    letterSpacing: "1px",
-                    marginBottom: 6,
-                  }}
-                >
-                  Signature
-                </div>
-                <div
-                  style={{
-                    fontFamily: "Georgia, serif",
-                    fontStyle: "italic",
-                    fontSize: 20,
-                    color: themeColor,
-                    borderBottom: "1px solid #cbd5e1",
-                    paddingBottom: 4,
-                  }}
-                >
-                  {employee.firstName} {employee.lastName}
-                </div>
-                <div style={{ fontSize: 8, color: "#94a3b8", marginTop: 4 }}>
-                  {employee.jobTitle}
-                </div>
-              </div>
-
-              {employee.qrCode && (
-                <div
-                  style={{
-                    flexShrink: 0,
-                    background: "white",
-                    padding: 6,
-                    borderRadius: 8,
-                    border: `2px solid ${themeColor}`,
-                    alignSelf: "flex-start",
-                  }}
-                >
-                  <img
-                    src={employee.qrCode}
-                    alt="QR"
-                    style={{ width: 72, height: 72, display: "block" }}
-                  />
-                  <div
-                    style={{
-                      fontSize: 7,
-                      textAlign: "center",
-                      color: "#94a3b8",
-                      marginTop: 3,
-                      fontWeight: 700,
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    Scan to Verify
-                  </div>
-                </div>
-              )}
+          ) : (
+            <div className="cp-card-wrap">
+              <BackFace e={employee} tc={tc} ac={ac} coName={coName} />
             </div>
+          )}
+        </div>
 
-            {/* QR info banner */}
-            <div
-              style={{
-                margin: "0 18px 12px",
-                background: "#eff6ff",
-                border: "1px solid #bfdbfe",
-                borderRadius: 8,
-                padding: "8px 12px",
-                fontSize: 11,
-                color: "#1e40af",
-              }}
-            >
-              🔐 Scan the QR code above to verify this employee's identity and
-              view full details.
-            </div>
-
-            <div
-              style={{
-                background: themeColor,
-                padding: "8px 18px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 7,
-                  color: "rgba(255,255,255,0.65)",
-                  lineHeight: 1.8,
-                  maxWidth: "72%",
-                }}
-              >
-                This is the Digital Id Card For{" "}
-                <strong style={{ color: accentColor }}>{companyName}</strong>.
-                You can use this intead of Physical Card
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div
-                  style={{
-                    fontSize: 7,
-                    color: "rgba(255,255,255,0.4)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.8px",
-                  }}
-                >
-                  Card No.
-                </div>
-                <div
-                  style={{
-                    fontSize: 9,
-                    color: accentColor,
-                    fontFamily: "monospace",
-                    fontWeight: 700,
-                  }}
-                >
-                  {employee.employeeId}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ─── ACTION BUTTONS ─── */}
-        <div style={{ marginTop: 20, display: "flex", gap: 10 }}>
-          <ActionBtn
+        {/* ── Actions ─────────────────────────────────────────────── */}
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            marginTop: 22,
+            animation: "cp-rise .4s ease-out .14s both",
+          }}
+        >
+          <button
+            className="cp-action"
             onClick={handleSendEmail}
-            loading={emailLoading}
-            icon="📧"
-            color="#0f766e"
+            disabled={emailLoading}
           >
-            {emailLoading ? "Sending..." : "Send via Email"}
-          </ActionBtn>
-          <ActionBtn
+            {emailLoading ? <Spin size={15} /> : <MailIcon />}
+            {emailLoading ? "Sending…" : "Send via Email"}
+          </button>
+          <button
+            className="cp-action"
             onClick={handleDownloadPDF}
-            loading={pdfLoading}
-            icon="📥"
-            color="#7c3aed"
+            disabled={pdfLoading}
           >
-            {pdfLoading ? "Generating..." : "Download Card"}
-          </ActionBtn>
+            {pdfLoading ? <Spin size={15} /> : <DownloadIcon />}
+            {pdfLoading ? "Generating…" : "Download PDF"}
+          </button>
         </div>
 
         <p
           style={{
             textAlign: "center",
             marginTop: 14,
-            fontSize: 11,
-            color: "rgba(255,255,255,0.45)",
+            fontSize: 11.5,
+            color: "rgba(255,255,255,.35)",
+            fontFamily: "'DM Sans',sans-serif",
           }}
         >
-          🔐 Scan QR code on card back to verify identity with OTP
+          Flip card to view QR · Scan to verify identity
         </p>
       </div>
-    </PageWrap>
+    </Shell>
   );
 }
 
-function ActionBtn({ children, onClick, loading, icon, color }) {
+// ─── Front face ────────────────────────────────────────────────────────────
+function FrontFace({ e, tc, ac, logo, coName, joinYear, expYear, initials }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={loading}
+    <div
       style={{
-        flex: 1,
-        padding: "12px 14px",
-        background: loading
-          ? "rgba(255,255,255,0.12)"
-          : "rgba(255,255,255,0.15)",
-        color: "white",
-        border: "1px solid rgba(255,255,255,0.25)",
-        borderRadius: 12,
-        fontSize: 13,
-        fontWeight: 700,
-        cursor: loading ? "not-allowed" : "pointer",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        transition: "all 0.2s",
-        backdropFilter: "blur(4px)",
-      }}
-      onMouseEnter={(e) => {
-        if (!loading)
-          e.currentTarget.style.background = "rgba(255,255,255,0.25)";
-      }}
-      onMouseLeave={(e) => {
-        if (!loading)
-          e.currentTarget.style.background = "rgba(255,255,255,0.15)";
+        background: `linear-gradient(145deg, ${tc} 0%, ${tc}cc 100%)`,
+        fontFamily: "'DM Sans','Segoe UI',sans-serif",
+        position: "relative",
+        overflow: "hidden",
       }}
     >
-      {loading ? <Spinner size={14} /> : <span>{icon}</span>}
-      {children}
-    </button>
+      {/* Decorative blobs */}
+      <div
+        style={{
+          position: "absolute",
+          top: -60,
+          right: -60,
+          width: 200,
+          height: 200,
+          borderRadius: "50%",
+          background: "rgba(255,255,255,.04)",
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: -40,
+          left: -40,
+          width: 150,
+          height: 150,
+          borderRadius: "50%",
+          background: "rgba(255,255,255,.04)",
+          pointerEvents: "none",
+        }}
+      />
+
+      {/* Gold strip */}
+      <div
+        style={{
+          height: 5,
+          background: `linear-gradient(90deg,${ac},rgba(255,255,255,.5),${ac})`,
+        }}
+      />
+
+      {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "16px 22px 12px",
+          position: "relative",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {logo ? (
+            <img
+              src={logo}
+              alt={coName}
+              style={{
+                height: 40,
+                maxWidth: 84,
+                objectFit: "contain",
+                borderRadius: 7,
+                background: "white",
+                padding: "3px 7px",
+              }}
+              onError={(ev) => (ev.target.style.display = "none")}
+            />
+          ) : (
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                background: `linear-gradient(135deg,${ac},${ac}99)`,
+                borderRadius: 9,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 20,
+              }}
+            >
+              🏛
+            </div>
+          )}
+          <div>
+            <div
+              style={{
+                color: "#fff",
+                fontWeight: 800,
+                fontSize: 15,
+                lineHeight: 1.15,
+              }}
+            >
+              {coName}
+            </div>
+            <div
+              style={{
+                color: ac,
+                fontSize: 8,
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "1.5px",
+              }}
+            >
+              Official Employee ID Card
+            </div>
+          </div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div
+            style={{
+              color: "rgba(255,255,255,.38)",
+              fontSize: 7,
+              textTransform: "uppercase",
+              letterSpacing: "1px",
+            }}
+          >
+            Valid Thru
+          </div>
+          <div
+            style={{
+              color: ac,
+              fontSize: 13,
+              fontWeight: 800,
+              fontFamily: "monospace",
+            }}
+          >
+            {String(joinYear).slice(2)}/{String(expYear).slice(2)}
+          </div>
+        </div>
+      </div>
+
+      <div
+        style={{
+          height: 1,
+          background: `linear-gradient(90deg,transparent,${ac}55,transparent)`,
+          margin: "0 22px",
+        }}
+      />
+
+      {/* Body */}
+      <div
+        style={{
+          display: "flex",
+          gap: 16,
+          padding: "15px 22px 17px",
+          position: "relative",
+        }}
+      >
+        <div style={{ flexShrink: 0 }}>
+          {e.profilePicture ? (
+            <img
+              src={e.profilePicture}
+              alt="Photo"
+              style={{
+                width: 90,
+                height: 112,
+                objectFit: "cover",
+                borderRadius: 12,
+                border: `2.5px solid ${ac}`,
+                boxShadow: "0 6px 20px rgba(0,0,0,.4)",
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: 90,
+                height: 112,
+                borderRadius: 12,
+                border: `2.5px solid ${ac}`,
+                background: "rgba(255,255,255,.1)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: ac,
+                fontSize: 32,
+                fontWeight: 800,
+              }}
+            >
+              {initials}
+            </div>
+          )}
+          {e.bloodGroup && (
+            <div
+              style={{
+                marginTop: 5,
+                background: "#dc2626",
+                color: "white",
+                fontSize: 9,
+                fontWeight: 800,
+                borderRadius: 5,
+                padding: "2px 0",
+                textAlign: "center",
+              }}
+            >
+              🩸 {e.bloodGroup}
+            </div>
+          )}
+        </div>
+        <div style={{ flex: 1 }}>
+          <div
+            style={{
+              color: "white",
+              fontWeight: 800,
+              fontSize: 17,
+              lineHeight: 1.2,
+              marginBottom: 2,
+            }}
+          >
+            {e.firstName} {e.lastName}
+          </div>
+          <div
+            style={{
+              color: ac,
+              fontSize: 10,
+              fontWeight: 600,
+              textTransform: "uppercase",
+              letterSpacing: ".9px",
+              marginBottom: 13,
+            }}
+          >
+            {e.jobTitle}
+          </div>
+          {[
+            { lbl: "Employee ID", val: e.employeeId, mono: true },
+            { lbl: "Department", val: e.department },
+            {
+              lbl: "Joining Date",
+              val: e.joiningDate
+                ? new Date(e.joiningDate).toLocaleDateString("en-GB")
+                : "—",
+            },
+          ].map((r) => (
+            <div key={r.lbl} style={{ marginBottom: 8 }}>
+              <div
+                style={{
+                  color: "rgba(255,255,255,.38)",
+                  fontSize: 7,
+                  textTransform: "uppercase",
+                  letterSpacing: "1px",
+                  fontWeight: 700,
+                }}
+              >
+                {r.lbl}
+              </div>
+              <div
+                style={{
+                  color: "rgba(255,255,255,.92)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  fontFamily: r.mono ? "monospace" : "inherit",
+                }}
+              >
+                {r.val}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div
+        style={{
+          background: "rgba(0,0,0,.27)",
+          padding: "9px 22px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <span
+          style={{
+            fontFamily: "monospace",
+            fontSize: 8,
+            color: "rgba(255,255,255,.35)",
+            letterSpacing: "2px",
+          }}
+        >
+          {e.employeeId} · {coName.toUpperCase()}
+        </span>
+        <div
+          style={{
+            width: 28,
+            height: 19,
+            background: `linear-gradient(135deg,${ac},rgba(255,255,255,.5))`,
+            borderRadius: 3,
+            border: "1px solid rgba(255,255,255,.2)",
+          }}
+        />
+        <span
+          style={{
+            fontSize: 7,
+            color: "rgba(255,255,255,.3)",
+            textTransform: "uppercase",
+            letterSpacing: "1px",
+          }}
+        >
+          Authorized Personnel Only
+        </span>
+      </div>
+    </div>
   );
 }
 
-function PageWrap({ children, color }) {
+// ─── Back face ─────────────────────────────────────────────────────────────
+function BackFace({ e, tc, ac, coName }) {
+  // Resolve fields with common alternative field name fallbacks
+  const dob = resolveField(
+    e,
+    "dob",
+    "dateOfBirth",
+    "birthDate",
+    "date_of_birth",
+  );
+  const cnicExpiry = resolveField(
+    e,
+    "cnicExpiryDate",
+    "cnicExpiry",
+    "cnic_expiry_date",
+    "cnicExp",
+  );
+  const phone = resolveField(
+    e,
+    "phone",
+    "phoneNumber",
+    "mobile",
+    "contact",
+    "contactNumber",
+    "mobileNumber",
+  );
+  const email = resolveField(
+    e,
+    "email",
+    "emailAddress",
+    "workEmail",
+    "personalEmail",
+  );
+
+  return (
+    <div
+      style={{
+        background: "#f1f5f9",
+        fontFamily: "'DM Sans','Segoe UI',sans-serif",
+      }}
+    >
+      <div
+        style={{
+          height: 5,
+          background: `linear-gradient(90deg,${ac},rgba(255,255,255,.5),${ac})`,
+        }}
+      />
+      <div
+        style={{
+          height: 38,
+          background: "linear-gradient(180deg,#111 0%,#1e1e1e 50%,#111 100%)",
+          margin: "12px 0",
+        }}
+      />
+
+      {/* Sig + QR */}
+      <div style={{ display: "flex", gap: 12, padding: "0 20px 14px" }}>
+        <div
+          style={{
+            flex: 1,
+            background: "white",
+            border: "1px solid #e2e8f0",
+            borderRadius: 10,
+            padding: "10px 12px",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 7,
+              color: "#94a3b8",
+              textTransform: "uppercase",
+              letterSpacing: "1px",
+              marginBottom: 6,
+            }}
+          >
+            Signature
+          </div>
+          <div
+            style={{
+              fontFamily: "Georgia,serif",
+              fontStyle: "italic",
+              fontSize: 21,
+              color: tc,
+              borderBottom: "1px solid #cbd5e1",
+              paddingBottom: 4,
+            }}
+          >
+            {e.firstName} {e.lastName}
+          </div>
+          <div style={{ fontSize: 8.5, color: "#94a3b8", marginTop: 4 }}>
+            {e.jobTitle}
+          </div>
+        </div>
+        {e.qrCode && (
+          <div
+            style={{
+              flexShrink: 0,
+              background: "white",
+              padding: 6,
+              borderRadius: 10,
+              border: `2px solid ${tc}`,
+              alignSelf: "flex-start",
+            }}
+          >
+            <img
+              src={e.qrCode}
+              alt="QR"
+              style={{ width: 76, height: 76, display: "block" }}
+            />
+            <div
+              style={{
+                fontSize: 7,
+                textAlign: "center",
+                color: "#94a3b8",
+                marginTop: 3,
+                fontWeight: 700,
+                textTransform: "uppercase",
+              }}
+            >
+              Scan to Verify
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Info grid — using resolved fields with safe date formatting */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr 1fr",
+          gap: "7px 12px",
+          padding: "0 20px 12px",
+        }}
+      >
+        {[
+          { l: "Blood Group", v: e.bloodGroup || "N/A" },
+          { l: "Department", v: e.department || "—" },
+        ].map((f) => (
+          <div key={f.l}>
+            <div
+              style={{
+                fontSize: 7,
+                color: "#94a3b8",
+                textTransform: "uppercase",
+                letterSpacing: ".7px",
+                fontWeight: 700,
+                marginBottom: 1,
+              }}
+            >
+              {f.l}
+            </div>
+            <div style={{ fontSize: 10, color: "#1e293b", fontWeight: 700 }}>
+              {f.v}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Emergency */}
+      {e.emergencyContact?.name && (
+        <div
+          style={{
+            margin: "0 20px 12px",
+            background: "#fef2f2",
+            border: "1px solid #fecaca",
+            borderRadius: 8,
+            padding: "8px 12px",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 7,
+              color: "#ef4444",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: ".7px",
+            }}
+          >
+            🚨 Emergency Contact
+          </div>
+          <div
+            style={{
+              fontSize: 10,
+              color: "#7f1d1d",
+              fontWeight: 700,
+              marginTop: 3,
+            }}
+          >
+            {e.emergencyContact.name} ({e.emergencyContact.relation}) —{" "}
+            {e.emergencyContact.phone}
+          </div>
+        </div>
+      )}
+
+      {/* Footer */}
+      <div
+        style={{
+          background: tc,
+          padding: "10px 20px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <div
+          style={{
+            fontSize: 8,
+            color: "rgba(255,255,255,.65)",
+            lineHeight: 1.8,
+            maxWidth: "72%",
+          }}
+        >
+          This card is the property of{" "}
+          <strong style={{ color: ac }}>{coName}</strong>. If found, please
+          return to HR. Not transferable.
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div
+            style={{
+              fontSize: 7,
+              color: "rgba(255,255,255,.4)",
+              textTransform: "uppercase",
+              letterSpacing: ".8px",
+            }}
+          >
+            Card No.
+          </div>
+          <div
+            style={{
+              fontSize: 10,
+              color: ac,
+              fontFamily: "monospace",
+              fontWeight: 700,
+            }}
+          >
+            {e.employeeId}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Shell / page wrapper ──────────────────────────────────────────────────
+function Shell({ children, tc }) {
   return (
     <div
       style={{
@@ -944,30 +1175,107 @@ function PageWrap({ children, color }) {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        padding: 24,
-        background: `linear-gradient(135deg, ${color} 0%, ${color}aa 60%, #0f172a 100%)`,
-        fontFamily: "Arial, sans-serif",
+        padding: "36px 20px",
+        background: `radial-gradient(ellipse at 50% 0%, ${tc}77 0%, #0a1628 62%)`,
+        fontFamily: "'DM Sans',sans-serif",
+        position: "relative",
+        overflow: "hidden",
       }}
     >
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } } * { box-sizing: border-box; }`}</style>
-      {children}
+      {/* Ambient top glow */}
+      <div
+        style={{
+          position: "absolute",
+          top: -80,
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: 560,
+          height: 380,
+          borderRadius: "50%",
+          background: `radial-gradient(ellipse, ${tc}44 0%, transparent 70%)`,
+          pointerEvents: "none",
+          animation: "cp-glow 4.5s ease-in-out infinite",
+        }}
+      />
+      <style>{`
+        @keyframes cp-glow  { 0%,100%{opacity:.45} 50%{opacity:.9} }
+        @keyframes cp-spin  { to { transform:rotate(360deg); } }
+        @keyframes cp-rise  { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }
+        @keyframes cp-flip-in { from{opacity:0;transform:rotateY(-12deg) scale(.97)} to{opacity:1;transform:none} }
+        * { box-sizing:border-box; }
+      `}</style>
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+        }}
+      >
+        {children}
+      </div>
     </div>
   );
 }
 
-function Spinner({ size = 20 }) {
+// ─── Helpers ───────────────────────────────────────────────────────────────
+function Spin({ size = 20 }) {
   return (
     <span
       style={{
         width: size,
         height: size,
-        border: "2px solid rgba(255,255,255,0.3)",
+        border: "2px solid rgba(255,255,255,.22)",
         borderTopColor: "white",
         borderRadius: "50%",
-        animation: "spin 0.8s linear infinite",
         display: "inline-block",
         flexShrink: 0,
+        animation: "cp-spin .75s linear infinite",
       }}
     />
   );
 }
+
+const SvgIcon = ({ size = 16, children }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ flexShrink: 0 }}
+  >
+    {children}
+  </svg>
+);
+const MailIcon = () => (
+  <SvgIcon>
+    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+    <polyline points="22,6 12,13 2,6" />
+  </SvgIcon>
+);
+const DownloadIcon = () => (
+  <SvgIcon>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </SvgIcon>
+);
+const CardFrontIcon = () => (
+  <SvgIcon size={14}>
+    <rect x="2" y="5" width="20" height="14" rx="2" />
+    <line x1="2" y1="10" x2="22" y2="10" />
+  </SvgIcon>
+);
+const CardBackIcon = () => (
+  <SvgIcon size={14}>
+    <rect x="2" y="5" width="20" height="14" rx="2" />
+    <line x1="6" y1="14" x2="12" y2="14" />
+    <line x1="6" y1="17" x2="9" y2="17" />
+  </SvgIcon>
+);

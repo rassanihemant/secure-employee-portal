@@ -9,7 +9,6 @@ import { sendOTPEmail } from "../utils/email.js";
 
 const router = express.Router();
 
-// Send OTP: 1 per 60 seconds per employee
 const otpSendLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 1,
@@ -23,19 +22,16 @@ const otpVerifyLimiter = rateLimit({
   message: { error: "Too many verification attempts." },
 });
 
-router.get("/employee-info/:companySlug/:employeeId", async (req, res) => {
+router.get("/employee-info/:companySlug/:employeeId", (req, res) => {
   try {
     const { companySlug, employeeId } = req.params;
 
-    const company = await Company.findOne({
-      slug: companySlug,
-      isActive: true,
-    });
+    const company = Company.findOne({ slug: companySlug, isActive: true });
     if (!company) return res.status(404).json({ error: "Company not found" });
 
-    const employee = await Employee.findOne({
+    const employee = Employee.findOne({
       employeeId,
-      company: company._id,
+      company: company.id,
       isActive: true,
     });
     if (!employee) return res.status(404).json({ error: "Employee not found" });
@@ -66,25 +62,21 @@ router.post("/send", otpSendLimiter, async (req, res) => {
         .status(400)
         .json({ error: "employeeId, companySlug, and channel are required" });
     }
-
     if (!["email", "phone"].includes(channel)) {
       return res.status(400).json({ error: "Channel must be email or phone" });
     }
 
-    const company = await Company.findOne({
-      slug: companySlug,
-      isActive: true,
-    });
+    const company = Company.findOne({ slug: companySlug, isActive: true });
     if (!company) return res.status(404).json({ error: "Company not found" });
 
-    const employee = await Employee.findOne({
+    const employee = Employee.findOne({
       employeeId,
-      company: company._id,
+      company: company.id,
       isActive: true,
     });
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
-    await Otp.deleteMany({ employeeId, isUsed: false });
+    Otp.deleteMany({ employeeId, isUsed: false });
 
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
@@ -105,7 +97,6 @@ router.post("/send", otpSendLimiter, async (req, res) => {
         sent = true;
       } catch (err) {
         error = "Failed to send email. Please check email configuration.";
-
         if (process.env.NODE_ENV === "development") {
           console.log(`DEV OTP for ${employeeId}: ${otp}`);
           sent = true;
@@ -121,17 +112,13 @@ router.post("/send", otpSendLimiter, async (req, res) => {
       return res.status(500).json({ error: error || "Failed to send OTP" });
     }
 
-    res.json({
-      message: `OTP sent via ${channel}`,
-      channel,
-      expiresIn: 300,
-    });
+    res.json({ message: `OTP sent via ${channel}`, channel, expiresIn: 300 });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-// POST /api/otp/verify
 router.post("/verify", otpVerifyLimiter, async (req, res) => {
   try {
     const { employeeId, companySlug, otp } = req.body;
@@ -140,11 +127,11 @@ router.post("/verify", otpVerifyLimiter, async (req, res) => {
       return res.status(400).json({ error: "All fields required" });
     }
 
-    const otpRecord = await Otp.findOne({
+    const otpRecord = Otp.findOne({
       employeeId,
       isUsed: false,
       expiresAt: { $gt: new Date() },
-    }).sort({ createdAt: -1 });
+    });
 
     if (!otpRecord) {
       return res
@@ -152,19 +139,18 @@ router.post("/verify", otpVerifyLimiter, async (req, res) => {
         .json({ error: "OTP expired or not found. Request a new one." });
     }
 
-    // Increment attempts
     otpRecord.attempts += 1;
 
     if (otpRecord.attempts > 5) {
       otpRecord.isUsed = true;
-      await otpRecord.save();
+      Otp.save(otpRecord);
       return res
         .status(400)
         .json({ error: "Maximum attempts exceeded. Request a new OTP." });
     }
 
     if (otpRecord.otp !== otp) {
-      await otpRecord.save();
+      Otp.save(otpRecord);
       const remaining = 5 - otpRecord.attempts;
       return res.status(400).json({
         error: `Invalid OTP. ${remaining} attempt(s) remaining.`,
@@ -172,19 +158,13 @@ router.post("/verify", otpVerifyLimiter, async (req, res) => {
     }
 
     otpRecord.isUsed = true;
-    await otpRecord.save();
+    Otp.save(otpRecord);
+    Otp.deleteOne({ _id: otpRecord.id });
 
-    await Otp.deleteOne({ _id: otpRecord._id });
+    const company = Company.findOne({ slug: companySlug });
+    const employee = Employee.findOne({ employeeId, company: company.id });
 
-    const company = await Company.findOne({ slug: companySlug });
-    const employee = await Employee.findOne({
-      employeeId,
-      company: company._id,
-    }).populate("company", "name slug logo themeColor address phone");
-
-    if (!employee) {
-      return res.status(404).json({ error: "Employee not found" });
-    }
+    if (!employee) return res.status(404).json({ error: "Employee not found" });
 
     const verifyToken = jwt.sign(
       { employeeId: employee.employeeId, companySlug, purpose: "card-view" },
@@ -192,17 +172,14 @@ router.post("/verify", otpVerifyLimiter, async (req, res) => {
       { expiresIn: "2h" },
     );
 
-    res.json({
-      message: "OTP verified successfully",
-      employee,
-      verifyToken,
-    });
+    res.json({ message: "OTP verified successfully", employee, verifyToken });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-router.get("/resume/:companySlug/:employeeId", async (req, res) => {
+router.get("/resume/:companySlug/:employeeId", (req, res) => {
   try {
     const { companySlug, employeeId } = req.params;
     const authHeader = req.headers.authorization || "";
@@ -225,14 +202,10 @@ router.get("/resume/:companySlug/:employeeId", async (req, res) => {
       return res.status(403).json({ error: "Token mismatch" });
     }
 
-    const company = await Company.findOne({ slug: companySlug });
+    const company = Company.findOne({ slug: companySlug });
     if (!company) return res.status(404).json({ error: "Company not found" });
 
-    const employee = await Employee.findOne({
-      employeeId,
-      company: company._id,
-    }).populate("company", "name slug logo themeColor address phone");
-
+    const employee = Employee.findOne({ employeeId, company: company.id });
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
     res.json({ employee });
