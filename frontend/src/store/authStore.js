@@ -14,8 +14,6 @@ api.interceptors.response.use(
   (err) => {
     const isLoginRequest = err.config?.url?.includes("/auth/login");
 
-    // Only redirect to login if it's a 401 on a protected route,
-    // NOT on the login endpoint itself (wrong credentials)
     if (err.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem("token");
       window.location.href = "/login";

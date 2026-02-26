@@ -2,15 +2,19 @@ import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import toast from "react-hot-toast";
-
-const SIDEBAR_COLLAPSED = 68;
-const SIDEBAR_EXPANDED = 240;
+import {
+  MdOutlineDashboard,
+  MdPersonAddAlt1,
+  MdSettings,
+  MdPerson,
+  MdLogout,
+} from "react-icons/md";
 
 export default function Layout({ children }) {
   const { user, company, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const [hovered, setHovered] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -21,87 +25,65 @@ export default function Layout({ children }) {
   const themeColor = company?.themeColor || "#0f4c81";
   const accentColor = company?.accentColor || "#d4af37";
 
-  const expanded = hovered;
-  const sideW = expanded ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED;
-
   const navLinks =
     user?.role === "admin"
       ? [
-          { to: "/dashboard", label: "Dashboard", Icon: DashIcon },
-          { to: "/employees/new", label: "Add Employee", Icon: AddIcon },
-          { to: "/company/settings", label: "Settings", Icon: CogIcon },
+          { to: "/dashboard", label: "Dashboard", Icon: MdOutlineDashboard },
+          {
+            to: "/employees/new",
+            label: "Add Employee",
+            Icon: MdPersonAddAlt1,
+          },
+          { to: "/company/settings", label: "Settings", Icon: MdSettings },
         ]
-      : [{ to: "/profile", label: "My Profile", Icon: UserIcon }];
+      : [{ to: "/profile", label: "My Profile", Icon: MdPerson }];
 
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        background: "#f0f4f8",
-        fontFamily: "'DM Sans', 'Segoe UI', sans-serif",
-      }}
-    >
-      <aside
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+    <div className="d-flex min-vh-100 bg-light">
+      {/* ── Sidebar ── */}
+      <nav
+        className="d-flex flex-column flex-shrink-0 text-white"
         style={{
-          width: sideW,
+          width: sidebarOpen ? 240 : 70,
           minHeight: "100vh",
           background: `linear-gradient(175deg, ${themeColor} 0%, #071e3d 100%)`,
-          display: "flex",
-          flexDirection: "column",
+          transition: "width 0.22s ease",
+          overflow: "hidden",
           position: "fixed",
           top: 0,
           left: 0,
           bottom: 0,
-          zIndex: 200,
-          transition: "width 0.22s cubic-bezier(.4,0,.2,1)",
-          overflow: "hidden",
-          boxShadow: "4px 0 24px rgba(0,0,0,0.18)",
+          zIndex: 1040,
+          boxShadow: "4px 0 20px rgba(0,0,0,0.2)",
         }}
+        onMouseEnter={() => setSidebarOpen(true)}
+        onMouseLeave={() => setSidebarOpen(false)}
       >
+        {/* Brand */}
         <div
+          className="d-flex align-items-center gap-2 px-3"
           style={{
-            height: 72,
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            padding: "0 15px",
-            borderBottom: "1px solid rgba(255,255,255,0.08)",
-            flexShrink: 0,
-            overflow: "hidden",
+            height: 70,
+            borderBottom: "1px solid rgba(255,255,255,0.1)",
+            whiteSpace: "nowrap",
           }}
         >
           {company?.logo ? (
             <img
               src={company.logo}
               alt={company?.name || "Logo"}
-              style={{
-                width: 38,
-                height: 38,
-                objectFit: "contain",
-                borderRadius: 8,
-                flexShrink: 0,
-                background: "#ffffff",
-                padding: 2,
-              }}
+              className="rounded flex-shrink-0 bg-white p-1"
+              style={{ width: 38, height: 38, objectFit: "contain" }}
             />
           ) : (
             <div
+              className="d-flex align-items-center justify-content-center rounded-2 fw-bold flex-shrink-0"
               style={{
                 width: 38,
                 height: 38,
-                borderRadius: 10,
-                background: `linear-gradient(135deg, ${accentColor}, ${accentColor}99)`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 800,
-                fontSize: 17,
+                background: accentColor,
                 color: "#071e3d",
-                flexShrink: 0,
-                boxShadow: `0 2px 12px ${accentColor}55`,
+                fontSize: 16,
               }}
             >
               {company?.name?.[0]?.toUpperCase() || "H"}
@@ -109,33 +91,22 @@ export default function Layout({ children }) {
           )}
 
           <div
+            className="overflow-hidden"
             style={{
-              opacity: expanded ? 1 : 0,
-              transform: expanded ? "translateX(0)" : "translateX(-8px)",
-              transition: "opacity 0.18s ease, transform 0.18s ease",
-              overflow: "hidden",
+              opacity: sidebarOpen ? 1 : 0,
+              transition: "opacity 0.18s ease",
               whiteSpace: "nowrap",
             }}
           >
-            <div
-              style={{
-                fontWeight: 700,
-                fontSize: 14,
-                color: "#ffffff",
-                letterSpacing: "0.01em",
-                lineHeight: 1.3,
-              }}
-            >
+            <div className="fw-bold text-white" style={{ fontSize: 14 }}>
               {company?.name || "HR Portal"}
             </div>
             <div
+              className="text-uppercase fw-semibold"
               style={{
-                fontSize: 11,
+                fontSize: 10,
                 color: accentColor,
-                fontWeight: 600,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                marginTop: 2,
+                letterSpacing: "0.07em",
               }}
             >
               {user?.role === "admin" ? "Administrator" : "Employee"}
@@ -143,129 +114,105 @@ export default function Layout({ children }) {
           </div>
         </div>
 
-        <nav style={{ flex: 1, padding: "12px 8px", overflow: "hidden" }}>
+        {/* Nav Items */}
+        <ul className="nav flex-column flex-grow-1 px-2 py-3 gap-1 list-unstyled">
           {navLinks.map(({ to, label, Icon }) => {
             const active =
               location.pathname === to ||
               (to !== "/dashboard" && location.pathname.startsWith(to));
+
             return (
-              <Link
-                key={to}
-                to={to}
-                title={!expanded ? label : undefined}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  padding: "11px 10px",
-                  borderRadius: 10,
-                  textDecoration: "none",
-                  color: active ? "#ffffff" : "rgba(255,255,255,0.55)",
-                  background: active
-                    ? `linear-gradient(90deg, ${accentColor}28, ${accentColor}10)`
-                    : "transparent",
-                  borderLeft: active
-                    ? `3px solid ${accentColor}`
-                    : "3px solid transparent",
-                  fontWeight: active ? 700 : 500,
-                  fontSize: 14,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  marginBottom: 2,
-                  transition: "background 0.15s ease, color 0.15s ease",
-                }}
-              >
-                <Icon
-                  size={19}
-                  color={active ? accentColor : "rgba(255,255,255,0.55)"}
-                />
-                <span
+              <li key={to} className="nav-item">
+                <Link
+                  to={to}
+                  title={!sidebarOpen ? label : undefined}
+                  className="nav-link d-flex align-items-center gap-2 rounded-2 px-2 py-2"
                   style={{
-                    opacity: expanded ? 1 : 0,
-                    transform: expanded ? "translateX(0)" : "translateX(-6px)",
-                    transition: "opacity 0.18s ease, transform 0.18s ease",
+                    color: active ? "#fff" : "rgba(255,255,255,0.55)",
+                    background: active ? `${accentColor}22` : "transparent",
+                    borderLeft: active
+                      ? `3px solid ${accentColor}`
+                      : "3px solid transparent",
+                    fontWeight: active ? 700 : 400,
+                    fontSize: 14,
+                    whiteSpace: "nowrap",
+                    transition: "background 0.15s, color 0.15s",
                   }}
                 >
-                  {label}
-                </span>
-              </Link>
+                  <Icon
+                    size={20}
+                    className="flex-shrink-0"
+                    style={{
+                      color: active ? accentColor : "rgba(255,255,255,0.55)",
+                    }}
+                  />
+                  <span
+                    style={{
+                      opacity: sidebarOpen ? 1 : 0,
+                      transition: "opacity 0.18s ease",
+                    }}
+                  >
+                    {label}
+                  </span>
+                </Link>
+              </li>
             );
           })}
-        </nav>
+        </ul>
 
+        {/* Footer: user + logout */}
         <div
+          className="px-2 pb-3 pt-2"
           style={{
-            borderTop: "1px solid rgba(255,255,255,0.08)",
-            padding: "12px 8px",
-            flexShrink: 0,
-            overflow: "hidden",
+            borderTop: "1px solid rgba(255,255,255,0.1)",
+            whiteSpace: "nowrap",
           }}
         >
+          {/* Signed in as */}
           <div
+            className="px-2 mb-2 overflow-hidden"
             style={{
-              opacity: expanded ? 1 : 0,
-              maxHeight: expanded ? 40 : 0,
-              overflow: "hidden",
+              opacity: sidebarOpen ? 1 : 0,
+              maxHeight: sidebarOpen ? 40 : 0,
               transition: "opacity 0.18s ease, max-height 0.18s ease",
-              paddingLeft: 10,
-              marginBottom: expanded ? 10 : 0,
             }}
           >
-            <div
-              style={{
-                fontSize: 11,
-                color: "rgba(255,255,255,0.38)",
-                fontWeight: 500,
-              }}
-            >
+            <div className="text-white-50" style={{ fontSize: 11 }}>
               Signed in as
             </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "#ffffff",
-                fontWeight: 600,
-                marginTop: 1,
-              }}
-            >
+            <div className="text-white fw-semibold" style={{ fontSize: 13 }}>
               {user?.username}
             </div>
           </div>
 
+          {/* Logout Button */}
           <button
             onClick={handleLogout}
-            title={!expanded ? "Logout" : undefined}
+            title={!sidebarOpen ? "Logout" : undefined}
+            className="btn btn-sm w-100 d-flex align-items-center gap-2 rounded-2"
             style={{
-              width: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: expanded ? "flex-start" : "center",
-              gap: 8,
-              padding: "9px 10px",
+              justifyContent: sidebarOpen ? "flex-start" : "center",
               background: "rgba(239,68,68,0.12)",
+              border: "1px solid rgba(239,68,68,0.3)",
               color: "#fca5a5",
-              border: "1px solid rgba(239,68,68,0.2)",
-              borderRadius: 8,
               fontSize: 13,
               fontWeight: 600,
-              cursor: "pointer",
-              transition: "background 0.15s ease, color 0.15s ease",
               whiteSpace: "nowrap",
               overflow: "hidden",
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = "rgba(239,68,68,0.25)";
-              e.currentTarget.style.color = "#ffffff";
+              e.currentTarget.style.background = "rgba(239,68,68,0.28)";
+              e.currentTarget.style.color = "#fff";
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = "rgba(239,68,68,0.12)";
               e.currentTarget.style.color = "#fca5a5";
             }}
           >
-            <LogoutIcon size={16} />
+            <MdLogout size={17} className="flex-shrink-0" />
             <span
               style={{
-                opacity: expanded ? 1 : 0,
+                opacity: sidebarOpen ? 1 : 0,
                 transition: "opacity 0.18s ease",
               }}
             >
@@ -273,37 +220,24 @@ export default function Layout({ children }) {
             </span>
           </button>
         </div>
-      </aside>
+      </nav>
 
+      {/* ── Page Wrapper ── */}
       <div
-        style={{
-          marginLeft: SIDEBAR_COLLAPSED,
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          minHeight: "100vh",
-        }}
+        className="d-flex flex-column flex-grow-1 min-vh-100"
+        style={{ marginLeft: 70 }}
       >
+        {/* Top Header */}
         <header
-          style={{
-            height: 64,
-            background: "#ffffff",
-            borderBottom: "1px solid #e2e8f0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "0 32px",
-            position: "sticky",
-            top: 0,
-            zIndex: 100,
-            boxShadow: "0 1px 6px rgba(0,0,0,0.04)",
-          }}
+          className="d-flex align-items-center justify-content-between bg-white border-bottom px-4 sticky-top shadow-sm"
+          style={{ height: 64, zIndex: 1030 }}
         >
+          {/* Page Title */}
           <div>
-            <div style={{ fontWeight: 700, fontSize: 17, color: "#0f172a" }}>
+            <div className="fw-bold text-dark" style={{ fontSize: 17 }}>
               {getPageTitle(location.pathname)}
             </div>
-            <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 1 }}>
+            <div className="text-muted" style={{ fontSize: 12 }}>
               {new Date().toLocaleDateString("en-PK", {
                 weekday: "long",
                 year: "numeric",
@@ -313,82 +247,45 @@ export default function Layout({ children }) {
             </div>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
-              borderRadius: 40,
-              padding: "6px 16px 6px 8px",
-            }}
-          >
+          {/* User Badge */}
+          <div className="d-flex align-items-center gap-2 rounded-pill border bg-light px-3 py-1">
             <div
+              className="d-flex align-items-center justify-content-center rounded-circle fw-bold text-white flex-shrink-0"
               style={{
                 width: 32,
                 height: 32,
-                borderRadius: "50%",
-                background: `linear-gradient(135deg, ${themeColor}, ${themeColor}bb)`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#fff",
-                fontWeight: 700,
+                background: themeColor,
                 fontSize: 13,
-                flexShrink: 0,
               }}
             >
               {user?.username?.[0]?.toUpperCase() || "U"}
             </div>
             <div>
               <div
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: "#0f172a",
-                  lineHeight: 1.2,
-                }}
+                className="fw-semibold text-dark"
+                style={{ fontSize: 13, lineHeight: 1.2 }}
               >
                 {user?.username}
               </div>
-              <div style={{ fontSize: 11, color: "#94a3b8" }}>
+              <div className="text-muted" style={{ fontSize: 11 }}>
                 {user?.role === "admin" ? "Administrator" : "Employee"}
               </div>
             </div>
           </div>
         </header>
 
-        <main
-          style={{
-            flex: 1,
-            padding: "32px 36px",
-            width: "100%",
-            maxWidth: 1200,
-            margin: "0 auto",
-            boxSizing: "border-box",
-          }}
-        >
-          {children}
+        {/* Main Content */}
+        <main className="flex-grow-1 p-4">
+          <div className="container-xl px-0">{children}</div>
         </main>
 
-        <footer
-          style={{
-            padding: "14px 36px",
-            borderTop: "1px solid #e2e8f0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            background: "#ffffff",
-          }}
-        >
-          <span style={{ fontSize: 12, color: "#94a3b8" }}>
+        {/* Footer */}
+        <footer className="bg-white border-top d-flex align-items-center justify-content-between px-4 py-3">
+          <small className="text-muted">
             © {new Date().getFullYear()} {company?.name || "HR Portal"}. All
             rights reserved.
-          </span>
-          <span style={{ fontSize: 12, color: "#cbd5e1" }}>
-            Employee ID Card System
-          </span>
+          </small>
+          <small className="text-secondary">Employee ID Card System</small>
         </footer>
       </div>
     </div>
@@ -402,103 +299,4 @@ function getPageTitle(pathname) {
   if (pathname === "/profile") return "My Profile";
   if (pathname.startsWith("/employees/")) return "Employee Details";
   return "HR Portal";
-}
-
-function DashIcon({ size = 18, color = "currentColor" }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-    >
-      <rect x="3" y="3" width="7" height="7" />
-      <rect x="14" y="3" width="7" height="7" />
-      <rect x="14" y="14" width="7" height="7" />
-      <rect x="3" y="14" width="7" height="7" />
-    </svg>
-  );
-}
-
-function AddIcon({ size = 18, color = "currentColor" }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-    >
-      <circle cx="12" cy="12" r="9" />
-      <line x1="12" y1="8" x2="12" y2="16" />
-      <line x1="8" y1="12" x2="16" y2="12" />
-    </svg>
-  );
-}
-
-function CogIcon({ size = 18, color = "currentColor" }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </svg>
-  );
-}
-
-function UserIcon({ size = 18, color = "currentColor" }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-    >
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  );
-}
-
-function LogoutIcon({ size = 16, color = "currentColor" }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-    >
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </svg>
-  );
 }

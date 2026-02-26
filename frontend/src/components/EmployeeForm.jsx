@@ -1,4 +1,16 @@
 import React, { useState, useRef, useCallback } from "react";
+import {
+  MdPerson,
+  MdCalendarMonth,
+  MdPhone,
+  MdPeopleAlt,
+  MdAdd,
+  MdEdit,
+  MdDelete,
+  MdWarning,
+  MdCheckCircle,
+  MdImage,
+} from "react-icons/md";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
@@ -13,7 +25,7 @@ const DEP_RELATIONS = [
   "Other",
 ];
 
-// ─── Validators (unchanged) ────────────────────────────────────────────────
+// ─── Validators ─────────────────────────────────────────────────────────────
 const VALIDATORS = {
   firstName: (v) =>
     !v?.trim()
@@ -40,7 +52,7 @@ const VALIDATORS = {
   phone: (v) =>
     !v?.trim()
       ? "Phone is required"
-      : !/^[+\d][\d\s\-()]{6,19}$/.test(v.trim())
+      : !/^[+\d][\d\s\-()]{11,19}$/.test(v.trim())
         ? "Enter a valid phone number (e.g. +92-300-1234567)"
         : null,
   department: (v) => (!v ? "Please select a department" : null),
@@ -65,127 +77,46 @@ const VALIDATORS = {
 };
 const validateField = (name, value) => VALIDATORS[name]?.(value) ?? null;
 
-// ─── Global CSS injected once ──────────────────────────────────────────────
+//Global Styles
 const STYLES = `
   @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap');
 
-  .ef-wrap * { font-family: 'Nunito', 'Segoe UI', sans-serif; box-sizing: border-box; }
+  .ef-wrap { font-family: 'Nunito', 'Segoe UI', sans-serif; }
+  .ef-wrap * { font-family: inherit; }
 
+  @keyframes ef-fadein  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
   @keyframes ef-slidein { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:translateY(0); } }
   @keyframes ef-shake   { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-5px)} 40%,80%{transform:translateX(5px)} }
-  @keyframes ef-fadein  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes spin       { to { transform: rotate(360deg); } }
 
-  .ef-input {
-    width: 100%; padding: 10px 14px;
-    border: 1.5px solid #e5e7eb; border-radius: 8px;
-    font-size: 14px; font-family: inherit; outline: none;
-    background: #fff; color: #111827;
-    transition: border-color 0.18s, box-shadow 0.18s;
-  }
+  .ef-fadein  { animation: ef-fadein  0.2s ease-out; }
+  .ef-slidein { animation: ef-slidein 0.15s ease-out; }
+  .ef-shake   { animation: ef-shake   0.35s ease-out; }
+
+  /* Tab pill — active uses indigo which BS doesn't have */
+  .ef-tab-active   { background: #6366f1 !important; color: #fff !important; box-shadow: 0 2px 10px rgba(99,102,241,0.35); }
+  .ef-tab-inactive { background: #f3f4f6; color: #6b7280; }
+  .ef-tab-inactive:hover { background: #e5e7eb; color: #374151; }
+
+  /* Input focus ring — indigo */
   .ef-input:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.14) !important;
+    outline: none;
   }
-  .ef-input.err {
-    border-color: #f87171;
-    background: #fff7f7;
-  }
-  .ef-input.err:focus {
-    border-color: #ef4444;
-    box-shadow: 0 0 0 3px rgba(239,68,68,0.1);
+  .ef-input.is-invalid:focus {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 3px rgba(239,68,68,0.12) !important;
   }
 
-  .ef-tab {
-    display: flex; align-items: center; gap: 8px;
-    padding: 8px 18px; border-radius: 999px; border: none;
-    font-size: 13px; font-weight: 600; cursor: pointer;
-    transition: all 0.18s ease; white-space: nowrap;
-    position: relative;
-  }
-  .ef-tab.active  { background: #6366f1; color: #fff; box-shadow: 0 2px 10px rgba(99,102,241,0.35); }
-  .ef-tab.inactive{ background: #f3f4f6; color: #6b7280; }
-  .ef-tab.inactive:hover { background: #e5e7eb; color: #374151; }
-
-  .ef-section {
-    background: #fff; border: 1px solid #f0f0f0;
-    border-radius: 14px; padding: 24px;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    animation: ef-fadein 0.2s ease-out;
-  }
-
-  .ef-section-title {
-    font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
-    text-transform: uppercase; color: #9ca3af;
-    margin: 0 0 18px; padding-bottom: 12px;
-    border-bottom: 1px solid #f3f4f6;
-  }
-
-  .ef-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .ef-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
-
-  .ef-label {
-    display: block; font-size: 13px; font-weight: 600;
-    color: #374151; margin-bottom: 6px;
-  }
-  .ef-label .req { color: #ef4444; margin-left: 2px; }
-
-  .ef-field-err {
-    display: flex; align-items: center; gap: 4px;
-    margin-top: 5px; font-size: 12px; font-weight: 600;
-    color: #dc2626; animation: ef-slidein 0.15s ease-out;
-  }
-
-  .ef-dep-row {
-    background: #fff; border: 1.5px solid #f0f0f0;
-    border-radius: 12px; padding: 14px 18px;
-    display: flex; align-items: center; gap: 16px;
-    transition: border-color 0.15s, box-shadow 0.15s;
-  }
-  .ef-dep-row:hover { border-color: #d1d5db; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-
-  .ef-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 9px 18px; border-radius: 8px; border: none;
-    font-size: 13px; font-weight: 700; cursor: pointer;
-    font-family: inherit; transition: all 0.18s ease;
-  }
-  .ef-btn-primary   { background: #6366f1; color: #fff; box-shadow: 0 2px 10px rgba(99,102,241,0.3); }
-  .ef-btn-primary:hover { background: #4f46e5; box-shadow: 0 4px 16px rgba(99,102,241,0.4); transform: translateY(-1px); }
-  .ef-btn-ghost     { background: #f3f4f6; color: #4b5563; }
-  .ef-btn-ghost:hover { background: #e5e7eb; }
-  .ef-btn-danger    { background: #fef2f2; color: #ef4444; border: 1px solid #fecaca; }
-  .ef-btn-danger:hover { background: #fee2e2; }
-  .ef-btn-outline   { background: #fff; color: #4b5563; border: 1.5px solid #e5e7eb; }
-  .ef-btn-outline:hover { background: #f9fafb; border-color: #d1d5db; }
-
-  .ef-empty-state {
-    text-align: center; padding: 48px 24px;
-    border: 2px dashed #e5e7eb; border-radius: 14px;
-    background: #fafafa;
-  }
-
-  .ef-badge {
-    display: inline-block; padding: 2px 10px;
-    border-radius: 999px; font-size: 11px; font-weight: 700;
-  }
-
-  .ef-submit-bar {
-    display: flex; align-items: center;
-    justify-content: space-between;
-    padding: 18px 24px;
-    background: #fff; border: 1px solid #f0f0f0;
-    border-radius: 14px;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    margin-top: 24px;
-  }
-
+  /* Submit button gradient */
   .ef-submit-btn {
-    padding: 11px 36px; border-radius: 10px; border: none;
-    font-size: 15px; font-weight: 700; font-family: inherit;
     background: linear-gradient(135deg, #6366f1, #818cf8);
-    color: #fff; cursor: pointer;
+    border: none; color: #fff; font-weight: 700;
+    font-family: inherit; font-size: 15px;
+    padding: 11px 36px; border-radius: 10px;
     box-shadow: 0 4px 18px rgba(99,102,241,0.35);
-    transition: all 0.2s ease;
+    transition: all 0.2s ease; cursor: pointer;
   }
   .ef-submit-btn:hover:not(:disabled) {
     transform: translateY(-2px);
@@ -193,14 +124,7 @@ const STYLES = `
   }
   .ef-submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-  .ef-error-banner {
-    display: flex; align-items: flex-start; gap: 12px;
-    padding: 14px 18px; border-radius: 10px;
-    background: #fef2f2; border: 1px solid #fecaca;
-    margin-bottom: 16px;
-    animation: ef-shake 0.35s ease-out;
-  }
-
+  /* Upload zone */
   .ef-upload-zone {
     border: 2px dashed #d1d5db; border-radius: 12px;
     padding: 20px 16px; text-align: center; cursor: pointer;
@@ -208,33 +132,42 @@ const STYLES = `
   }
   .ef-upload-zone:hover, .ef-upload-zone.drag { border-color: #6366f1; background: #eef2ff; }
   .ef-upload-zone.err-zone { border-color: #f87171; background: #fff7f7; }
+
+  /* Error badge on tab */
+  .tab-err-badge {
+    position: absolute; top: -5px; right: -5px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #ef4444; color: #fff;
+    font-size: 9px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+
+  /* Dep row hover */
+  .ef-dep-row { transition: border-color 0.15s, box-shadow 0.15s; }
+  .ef-dep-row:hover { border-color: #d1d5db !important; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
 `;
 
-// ─── Field wrapper ────────────────────────────────────────────────────────
-function Field({ label, required, error, show, children, style }) {
+// ─── Field wrapper ─────────────────────────────────────────────────────────
+function Field({ label, required, error, show, children }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", ...style }}>
+    <div className="d-flex flex-column">
       {label && (
-        <label className="ef-label">
+        <label
+          className="form-label fw-semibold mb-1"
+          style={{ fontSize: 13, color: "#374151" }}
+        >
           {label}
-          {required && <span className="req">*</span>}
+          {required && <span className="text-danger ms-1">*</span>}
         </label>
       )}
       {children}
       {show && error && (
-        <div className="ef-field-err">
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
+        <div
+          className="d-flex align-items-center gap-1 mt-1 ef-slidein"
+          style={{ fontSize: 12, fontWeight: 600, color: "#dc2626" }}
+        >
+          <MdWarning size={13} />
           {error}
         </div>
       )}
@@ -242,7 +175,7 @@ function Field({ label, required, error, show, children, style }) {
   );
 }
 
-// ─── Profile Picture Uploader (logic unchanged, UI refreshed) ─────────────
+// ─── Profile Picture Uploader ──────────────────────────────────────────────
 function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -305,35 +238,30 @@ function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
   };
 
   return (
-    <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
+    <div className="d-flex gap-3 align-items-start">
       {/* Preview */}
-      <div style={{ flexShrink: 0, position: "relative" }}>
+      <div className="flex-shrink-0 position-relative">
         {value ? (
           <img
             src={value}
             alt="Profile"
+            className="rounded-3 border"
             style={{
               width: 88,
               height: 88,
-              borderRadius: 16,
               objectFit: "cover",
-              border: "2px solid #e5e7eb",
               boxShadow: "0 4px 14px rgba(0,0,0,0.1)",
             }}
           />
         ) : (
           <div
+            className="rounded-3 d-flex align-items-center justify-content-center fw-bold"
             style={{
               width: 88,
               height: 88,
-              borderRadius: 16,
-              background: "linear-gradient(135deg,#e0e7ff,#c7d2fe)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
               fontSize: 28,
-              fontWeight: 800,
               color: "#4f46e5",
+              background: "linear-gradient(135deg,#e0e7ff,#c7d2fe)",
               border: "2px dashed #a5b4fc",
             }}
           >
@@ -347,20 +275,13 @@ function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
               onChange("");
               inputRef.current.value = "";
             }}
+            className="btn btn-danger d-flex align-items-center justify-content-center p-0 border border-white position-absolute"
             style={{
-              position: "absolute",
-              top: -8,
-              right: -8,
               width: 22,
               height: 22,
               borderRadius: "50%",
-              background: "#ef4444",
-              color: "#fff",
-              border: "2px solid #fff",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              top: -8,
+              right: -8,
               fontSize: 13,
               fontWeight: 700,
               boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
@@ -373,7 +294,7 @@ function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
       </div>
 
       {/* Drop zone */}
-      <div style={{ flex: 1 }}>
+      <div className="flex-grow-1">
         <div
           className={`ef-upload-zone${dragging ? " drag" : ""}${error ? " err-zone" : ""}`}
           onDrop={handleDrop}
@@ -381,39 +302,35 @@ function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
           onDragLeave={handleDragLeave}
           onClick={() => inputRef.current.click()}
         >
-          <div style={{ fontSize: 24, marginBottom: 6 }}>
-            {dragging ? "📂" : "🖼️"}
-          </div>
+          <MdImage
+            size={28}
+            className="mb-1"
+            style={{ color: dragging ? "#6366f1" : "#9ca3af" }}
+          />
           <div
-            style={{
-              fontSize: 13,
-              fontWeight: 600,
-              color: "#374151",
-              marginBottom: 3,
-            }}
+            className="fw-semibold mb-1"
+            style={{ fontSize: 13, color: "#374151" }}
           >
             {value
               ? "Click or drag to replace photo"
               : "Click or drag photo here"}
           </div>
-          <div style={{ fontSize: 12, color: "#9ca3af" }}>
+          <div className="text-muted" style={{ fontSize: 12 }}>
             JPG, PNG, WebP · Max 2MB · Auto-cropped to square
           </div>
         </div>
         {error && (
           <div
+            className="d-flex align-items-center gap-1 mt-2 rounded-2 px-3 py-2"
             style={{
-              marginTop: 8,
-              padding: "8px 12px",
               background: "#fef2f2",
               border: "1px solid #fecaca",
-              borderRadius: 8,
               fontSize: 12,
               color: "#b91c1c",
               fontWeight: 600,
             }}
           >
-            ⚠️ {error}
+            <MdWarning size={14} /> {error}
           </div>
         )}
         <input
@@ -421,14 +338,14 @@ function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
           onChange={handleFileInput}
-          style={{ display: "none" }}
+          className="d-none"
         />
       </div>
     </div>
   );
 }
 
-// ─── Dependent form panel ─────────────────────────────────────────────────
+// ─── Dependent Form Panel ──────────────────────────────────────────────────
 function DepForm({
   dep,
   setDep,
@@ -441,52 +358,53 @@ function DepForm({
 }) {
   return (
     <div
+      className="rounded-3 p-3 mb-3"
       style={{
         background: isEdit ? "#f5f3ff" : "#f0fdf4",
         border: `1.5px solid ${isEdit ? "#c4b5fd" : "#86efac"}`,
-        borderRadius: 12,
-        padding: 18,
-        marginBottom: 12,
       }}
     >
       <div
-        style={{
-          fontSize: 13,
-          fontWeight: 700,
-          color: isEdit ? "#7c3aed" : "#15803d",
-          marginBottom: 14,
-        }}
+        className="fw-bold mb-3"
+        style={{ fontSize: 13, color: isEdit ? "#7c3aed" : "#15803d" }}
       >
         {titleText}
       </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1.5fr 1fr 1fr 1.5fr",
-          gap: 12,
-          alignItems: "start",
-        }}
-      >
+      <div className="row g-3 align-items-start">
         {/* Name */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label className="ef-label">
-            Full Name <span className="req">*</span>
+        <div className="col-md-4">
+          <label
+            className="form-label fw-semibold mb-1"
+            style={{ fontSize: 13 }}
+          >
+            Full Name <span className="text-danger">*</span>
           </label>
           <input
-            className={`ef-input${depErrors.name ? " err" : ""}`}
+            className={`form-control ef-input${depErrors.name ? " is-invalid" : ""}`}
             value={dep.name}
             placeholder="Full name"
             onChange={(e) => setDep((p) => ({ ...p, name: e.target.value }))}
           />
           {depErrors.name && (
-            <div className="ef-field-err">⚠ {depErrors.name}</div>
+            <div
+              className="d-flex align-items-center gap-1 mt-1"
+              style={{ fontSize: 12, fontWeight: 600, color: "#dc2626" }}
+            >
+              <MdWarning size={12} />
+              {depErrors.name}
+            </div>
           )}
         </div>
         {/* Relation */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label className="ef-label">Relation</label>
+        <div className="col-md-2">
+          <label
+            className="form-label fw-semibold mb-1"
+            style={{ fontSize: 13 }}
+          >
+            Relation
+          </label>
           <select
-            className="ef-input"
+            className="form-select ef-input"
             value={dep.relation}
             onChange={(e) =>
               setDep((p) => ({ ...p, relation: e.target.value }))
@@ -501,47 +419,57 @@ function DepForm({
           </select>
         </div>
         {/* DOB */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label className="ef-label">Date of Birth</label>
+        <div className="col-md-3">
+          <label
+            className="form-label fw-semibold mb-1"
+            style={{ fontSize: 13 }}
+          >
+            Date of Birth
+          </label>
           <input
             type="date"
-            className="ef-input"
+            className="form-control ef-input"
             value={dep.dob?.split?.("T")?.[0] || ""}
             onChange={(e) => setDep((p) => ({ ...p, dob: e.target.value }))}
           />
         </div>
         {/* CNIC */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label className="ef-label">CNIC</label>
+        <div className="col-md-3">
+          <label
+            className="form-label fw-semibold mb-1"
+            style={{ fontSize: 13 }}
+          >
+            CNIC
+          </label>
           <input
-            className={`ef-input${depErrors.cnic ? " err" : ""}`}
+            className={`form-control ef-input${depErrors.cnic ? " is-invalid" : ""}`}
             value={dep.cnic}
             placeholder="XXXXX-XXXXXXX-X"
             onChange={(e) => setDep((p) => ({ ...p, cnic: e.target.value }))}
           />
           {depErrors.cnic && (
-            <div className="ef-field-err">⚠ {depErrors.cnic}</div>
+            <div
+              className="d-flex align-items-center gap-1 mt-1"
+              style={{ fontSize: 12, fontWeight: 600, color: "#dc2626" }}
+            >
+              <MdWarning size={12} />
+              {depErrors.cnic}
+            </div>
           )}
         </div>
       </div>
-      <div
-        style={{
-          display: "flex",
-          gap: 8,
-          marginTop: 14,
-          justifyContent: "flex-end",
-        }}
-      >
+      <div className="d-flex justify-content-end gap-2 mt-3">
         <button
           type="button"
-          className="ef-btn ef-btn-ghost"
+          className="btn btn-light btn-sm fw-semibold"
           onClick={onCancel}
         >
           Cancel
         </button>
         <button
           type="button"
-          className={`ef-btn ef-btn-primary`}
+          className="btn btn-sm fw-bold text-white"
+          style={{ background: "#6366f1" }}
           onClick={onSave}
         >
           {saveLabel}
@@ -551,7 +479,7 @@ function DepForm({
   );
 }
 
-// ─── Dependents Manager (logic unchanged) ────────────────────────────────
+// ─── Dependents Manager ────────────────────────────────────────────────────
 function DependentsManager({ dependents = [], onChange }) {
   const empty = { name: "", relation: "", dob: "", cnic: "" };
   const [adding, setAdding] = useState(false);
@@ -576,10 +504,8 @@ function DependentsManager({ dependents = [], onChange }) {
     setAdding(false);
     setDepErrors({});
   };
-
   const removeDependent = (i) =>
     onChange(dependents.filter((_, idx) => idx !== i));
-
   const startEdit = (i) => {
     setEditIndex(i);
     setEditDep({ ...dependents[i] });
@@ -613,56 +539,42 @@ function DependentsManager({ dependents = [], onChange }) {
 
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 20,
-        }}
-      >
-        <p style={{ fontSize: 14, color: "#6b7280", margin: 0 }}>
+      <div className="d-flex justify-content-between align-items-center mb-3">
+        <p className="text-muted mb-0" style={{ fontSize: 14 }}>
           Add family members or dependents linked to this employee.
         </p>
         {!adding && (
           <button
             type="button"
-            className="ef-btn ef-btn-primary"
+            className="btn btn-sm fw-bold text-white d-flex align-items-center gap-1"
+            style={{ background: "#6366f1" }}
             onClick={() => {
               setAdding(true);
               setEditIndex(null);
               setDepErrors({});
             }}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            Add Dependent
+            <MdAdd size={16} /> Add Dependent
           </button>
         )}
       </div>
 
       {dependents.length === 0 && !adding && (
-        <div className="ef-empty-state">
-          <div style={{ fontSize: 42, marginBottom: 10 }}>👨‍👩‍👧‍👦</div>
-          <p style={{ fontWeight: 700, color: "#6b7280", margin: "0 0 4px" }}>
+        <div
+          className="text-center py-5 rounded-3 border border-2 border-dashed"
+          style={{ borderStyle: "dashed", background: "#fafafa" }}
+        >
+          <div style={{ fontSize: 42 }}>👨‍👩‍👧‍👦</div>
+          <p className="fw-bold text-secondary mb-1 mt-2">
             No dependents added yet
           </p>
-          <p style={{ fontSize: 13, color: "#9ca3af", margin: 0 }}>
+          <p className="text-muted mb-0" style={{ fontSize: 13 }}>
             Click "Add Dependent" to add family members
           </p>
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="d-flex flex-column gap-2">
         {dependents.map((dep, index) => (
           <div key={index}>
             {editIndex === index ? (
@@ -677,39 +589,34 @@ function DependentsManager({ dependents = [], onChange }) {
                 depErrors={depErrors}
               />
             ) : (
-              <div className="ef-dep-row">
+              <div
+                className="ef-dep-row d-flex align-items-center gap-3 rounded-3 p-3"
+                style={{ background: "#fff", border: "1.5px solid #f0f0f0" }}
+              >
                 <div
+                  className="d-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
                   style={{
                     width: 42,
                     height: 42,
-                    borderRadius: 10,
-                    flexShrink: 0,
                     background: "linear-gradient(135deg,#e0e7ff,#c7d2fe)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
                     fontSize: 20,
                   }}
                 >
                   {relationIcon(dep.relation)}
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="flex-grow-1 overflow-hidden">
                   <div
-                    style={{
-                      fontWeight: 700,
-                      fontSize: 14,
-                      color: "#111827",
-                      marginBottom: 3,
-                    }}
+                    className="fw-bold mb-1"
+                    style={{ fontSize: 14, color: "#111827" }}
                   >
                     {dep.name || "—"}
                     {dep.relation && (
                       <span
-                        className="ef-badge"
+                        className="badge ms-2 rounded-pill"
                         style={{
-                          marginLeft: 8,
                           background: "#eef2ff",
                           color: "#4f46e5",
+                          fontSize: 11,
                         }}
                       >
                         {dep.relation}
@@ -717,13 +624,8 @@ function DependentsManager({ dependents = [], onChange }) {
                     )}
                   </div>
                   <div
-                    style={{
-                      display: "flex",
-                      gap: 16,
-                      fontSize: 12,
-                      color: "#6b7280",
-                      flexWrap: "wrap",
-                    }}
+                    className="d-flex flex-wrap gap-3 text-muted"
+                    style={{ fontSize: 12 }}
                   >
                     {dep.dob && (
                       <span>
@@ -741,28 +643,24 @@ function DependentsManager({ dependents = [], onChange }) {
                       </span>
                     )}
                     {!dep.dob && !dep.cnic && (
-                      <span style={{ color: "#d1d5db" }}>
-                        No additional info
-                      </span>
+                      <span className="text-muted">No additional info</span>
                     )}
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                <div className="d-flex gap-2 flex-shrink-0">
                   <button
                     type="button"
-                    className="ef-btn ef-btn-outline"
-                    style={{ padding: "6px 14px", fontSize: 12 }}
+                    className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
                     onClick={() => startEdit(index)}
                   >
-                    Edit
+                    <MdEdit size={13} /> Edit
                   </button>
                   <button
                     type="button"
-                    className="ef-btn ef-btn-danger"
-                    style={{ padding: "6px 12px", fontSize: 12 }}
+                    className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1"
                     onClick={() => removeDependent(index)}
                   >
-                    Remove
+                    <MdDelete size={13} /> Remove
                   </button>
                 </div>
               </div>
@@ -772,7 +670,7 @@ function DependentsManager({ dependents = [], onChange }) {
       </div>
 
       {adding && (
-        <div style={{ marginTop: dependents.length ? 12 : 0 }}>
+        <div className={dependents.length ? "mt-3" : ""}>
           <DepForm
             dep={newDep}
             setDep={setNewDep}
@@ -792,89 +690,31 @@ function DependentsManager({ dependents = [], onChange }) {
 
       {dependents.length > 0 && (
         <div
+          className="d-flex align-items-center gap-2 mt-3 rounded-2 px-3 py-2 fw-semibold"
           style={{
-            marginTop: 14,
-            padding: "10px 16px",
             background: "#f0fdf4",
             border: "1px solid #bbf7d0",
-            borderRadius: 10,
             fontSize: 13,
             color: "#15803d",
-            fontWeight: 600,
           }}
         >
-          ✓ {dependents.length} dependent{dependents.length > 1 ? "s" : ""}{" "}
-          added
+          <MdCheckCircle size={16} />
+          {dependents.length} dependent{dependents.length > 1 ? "s" : ""} added
         </div>
       )}
     </div>
   );
 }
 
-// ─── Tab step icons ──────────────────────────────────────────────────────
+// ─── Tab Icons ─────────────────────────────────────────────────────────────
 const TAB_ICONS = {
-  basic: (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    >
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  ),
-  details: (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  ),
-  emergency: (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    >
-      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2.4h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-    </svg>
-  ),
-  dependents: (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    >
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  ),
+  basic: <MdPerson size={15} />,
+  details: <MdCalendarMonth size={15} />,
+  emergency: <MdPhone size={15} />,
+  dependents: <MdPeopleAlt size={15} />,
 };
 
-// ─── Main Form ────────────────────────────────────────────────────────────
+// ─── Main Form ─────────────────────────────────────────────────────────────
 export default function EmployeeForm({
   initialData = {},
   departments = [],
@@ -908,18 +748,15 @@ export default function EmployeeForm({
 
   const set = (field, value) => {
     setForm((p) => ({ ...p, [field]: value }));
-    const err = validateField(field, value);
-    setErrors((p) => ({ ...p, [field]: err }));
+    setErrors((p) => ({ ...p, [field]: validateField(field, value) }));
   };
   const setEC = (field, value) => {
     setForm((p) => ({
       ...p,
       emergencyContact: { ...p.emergencyContact, [field]: value },
     }));
-    if (field === "phone") {
-      const err = validateField("phone_ec", value);
-      setErrors((p) => ({ ...p, phone_ec: err }));
-    }
+    if (field === "phone")
+      setErrors((p) => ({ ...p, phone_ec: validateField("phone_ec", value) }));
   };
   const touch = (field) => setTouched((p) => ({ ...p, [field]: true }));
 
@@ -1013,46 +850,30 @@ export default function EmployeeForm({
     },
   ];
 
+  const sectionClass = "bg-white border rounded-3 p-4 mb-3";
+  const sectionTitle =
+    "text-uppercase fw-bold text-secondary mb-3 pb-2 border-bottom";
+
   return (
     <div className="ef-wrap">
       <style>{STYLES}</style>
 
-      {/* ── Step tab bar ─────────────────────────────────────────── */}
-      <div
-        style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap" }}
-      >
+      {/* ── Tab Bar ─── */}
+      <div className="d-flex flex-wrap gap-2 mb-4">
         {tabs.map(({ id, label }) => {
           const errCount = tabErrCount(id);
           return (
             <button
               key={id}
               type="button"
-              className={`ef-tab ${tab === id ? "active" : "inactive"}`}
+              className={`btn btn-sm rounded-pill d-flex align-items-center gap-2 fw-semibold position-relative ${tab === id ? "ef-tab-active" : "ef-tab-inactive"}`}
+              style={{ padding: "8px 18px", fontSize: 13, border: "none" }}
               onClick={() => setTab(id)}
             >
               {TAB_ICONS[id]}
               {label}
               {errCount > 0 && (
-                <span
-                  style={{
-                    position: "absolute",
-                    top: -5,
-                    right: -5,
-                    width: 16,
-                    height: 16,
-                    borderRadius: "50%",
-                    background: "#ef4444",
-                    color: "#fff",
-                    fontSize: 9,
-                    fontWeight: 800,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-                  }}
-                >
-                  {errCount}
-                </span>
+                <span className="tab-err-badge">{errCount}</span>
               )}
             </button>
           );
@@ -1060,126 +881,143 @@ export default function EmployeeForm({
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        {/* ════════════════════ BASIC INFO ════════════════════════ */}
+        {/* ════════ BASIC INFO ════════ */}
         {tab === "basic" && (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-              animation: "ef-fadein 0.2s ease-out",
-            }}
-          >
-            {/* Name row */}
-            <div className="ef-section">
-              <p className="ef-section-title">Personal Details</p>
-              <div className="ef-grid-2" style={{ marginBottom: 16 }}>
-                <Field
-                  label="First Name"
-                  required
-                  error={errors.firstName}
-                  show={showErr("firstName")}
-                >
-                  <input
-                    className={`ef-input${showErr("firstName") ? " err" : ""}`}
-                    value={form.firstName}
-                    placeholder="Enter first name"
-                    onChange={(e) => set("firstName", e.target.value)}
-                    onBlur={() => touch("firstName")}
-                  />
-                </Field>
-                <Field
-                  label="Last Name"
-                  required
-                  error={errors.lastName}
-                  show={showErr("lastName")}
-                >
-                  <input
-                    className={`ef-input${showErr("lastName") ? " err" : ""}`}
-                    value={form.lastName}
-                    placeholder="Enter last name"
-                    onChange={(e) => set("lastName", e.target.value)}
-                    onBlur={() => touch("lastName")}
-                  />
-                </Field>
-              </div>
-              <div className="ef-grid-2">
-                <Field
-                  label="Email Address"
-                  required
-                  error={errors.email}
-                  show={showErr("email")}
-                >
-                  <input
-                    type="email"
-                    className={`ef-input${showErr("email") ? " err" : ""}`}
-                    value={form.email}
-                    placeholder="employee@company.com"
-                    onChange={(e) => set("email", e.target.value)}
-                    onBlur={() => touch("email")}
-                  />
-                </Field>
-                <Field
-                  label="Phone Number"
-                  required
-                  error={errors.phone}
-                  show={showErr("phone")}
-                >
-                  <input
-                    className={`ef-input${showErr("phone") ? " err" : ""}`}
-                    value={form.phone}
-                    placeholder="+92-300-1234567"
-                    onChange={(e) => set("phone", e.target.value)}
-                    onBlur={() => touch("phone")}
-                  />
-                </Field>
-              </div>
-            </div>
-
-            {/* Role row */}
-            <div className="ef-section">
-              <p className="ef-section-title">Role & Department</p>
-              <div className="ef-grid-2">
-                <Field
-                  label="Department"
-                  required
-                  error={errors.department}
-                  show={showErr("department")}
-                >
-                  <select
-                    className={`ef-input${showErr("department") ? " err" : ""}`}
-                    value={form.department}
-                    onChange={(e) => set("department", e.target.value)}
-                    onBlur={() => touch("department")}
+          <div className="ef-fadein">
+            <div className={sectionClass}>
+              <p
+                className={sectionTitle}
+                style={{ fontSize: 11, letterSpacing: "0.08em" }}
+              >
+                Personal Details
+              </p>
+              <div className="row g-3 mb-3">
+                <div className="col-md-6">
+                  <Field
+                    label="First Name"
+                    required
+                    error={errors.firstName}
+                    show={showErr("firstName")}
                   >
-                    <option value="">Select department</option>
-                    {departments.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field
-                  label="Job Title"
-                  required
-                  error={errors.jobTitle}
-                  show={showErr("jobTitle")}
-                >
-                  <input
-                    className={`ef-input${showErr("jobTitle") ? " err" : ""}`}
-                    value={form.jobTitle}
-                    placeholder="e.g. Senior Analyst"
-                    onChange={(e) => set("jobTitle", e.target.value)}
-                    onBlur={() => touch("jobTitle")}
-                  />
-                </Field>
+                    <input
+                      className={`form-control ef-input${showErr("firstName") ? " is-invalid" : ""}`}
+                      value={form.firstName}
+                      placeholder="Enter first name"
+                      onChange={(e) => set("firstName", e.target.value)}
+                      onBlur={() => touch("firstName")}
+                    />
+                  </Field>
+                </div>
+                <div className="col-md-6">
+                  <Field
+                    label="Last Name"
+                    required
+                    error={errors.lastName}
+                    show={showErr("lastName")}
+                  >
+                    <input
+                      className={`form-control ef-input${showErr("lastName") ? " is-invalid" : ""}`}
+                      value={form.lastName}
+                      placeholder="Enter last name"
+                      onChange={(e) => set("lastName", e.target.value)}
+                      onBlur={() => touch("lastName")}
+                    />
+                  </Field>
+                </div>
+              </div>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <Field
+                    label="Email Address"
+                    required
+                    error={errors.email}
+                    show={showErr("email")}
+                  >
+                    <input
+                      type="email"
+                      className={`form-control ef-input${showErr("email") ? " is-invalid" : ""}`}
+                      value={form.email}
+                      placeholder="employee@company.com"
+                      onChange={(e) => set("email", e.target.value)}
+                      onBlur={() => touch("email")}
+                    />
+                  </Field>
+                </div>
+                <div className="col-md-6">
+                  <Field
+                    label="Phone Number"
+                    required
+                    error={errors.phone}
+                    show={showErr("phone")}
+                  >
+                    <input
+                      className={`form-control ef-input${showErr("phone") ? " is-invalid" : ""}`}
+                      value={form.phone}
+                      placeholder="+92-300-1234567"
+                      onChange={(e) => set("phone", e.target.value)}
+                      onBlur={() => touch("phone")}
+                    />
+                  </Field>
+                </div>
               </div>
             </div>
 
-            {/* Photo & Bio */}
-            <div className="ef-section">
-              <p className="ef-section-title">Profile Picture</p>
+            <div className={sectionClass}>
+              <p
+                className={sectionTitle}
+                style={{ fontSize: 11, letterSpacing: "0.08em" }}
+              >
+                Role & Department
+              </p>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <Field
+                    label="Department"
+                    required
+                    error={errors.department}
+                    show={showErr("department")}
+                  >
+                    <select
+                      className={`form-select ef-input${showErr("department") ? " is-invalid" : ""}`}
+                      value={form.department}
+                      onChange={(e) => set("department", e.target.value)}
+                      onBlur={() => touch("department")}
+                    >
+                      <option value="">Select department</option>
+                      {departments.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <div className="col-md-6">
+                  <Field
+                    label="Job Title"
+                    required
+                    error={errors.jobTitle}
+                    show={showErr("jobTitle")}
+                  >
+                    <input
+                      className={`form-control ef-input${showErr("jobTitle") ? " is-invalid" : ""}`}
+                      value={form.jobTitle}
+                      placeholder="e.g. Senior Analyst"
+                      onChange={(e) => set("jobTitle", e.target.value)}
+                      onBlur={() => touch("jobTitle")}
+                    />
+                  </Field>
+                </div>
+              </div>
+            </div>
+
+            <div className={sectionClass}>
+              <p
+                className={sectionTitle}
+                style={{ fontSize: 11, letterSpacing: "0.08em" }}
+              >
+                Profile Picture
+              </p>
               <ProfilePictureUploader
                 value={form.profilePicture}
                 onChange={(v) => set("profilePicture", v)}
@@ -1188,11 +1026,16 @@ export default function EmployeeForm({
               />
             </div>
 
-            <div className="ef-section">
-              <p className="ef-section-title">Short Bio</p>
+            <div className={sectionClass}>
+              <p
+                className={sectionTitle}
+                style={{ fontSize: 11, letterSpacing: "0.08em" }}
+              >
+                Short Bio
+              </p>
               <textarea
                 rows={3}
-                className="ef-input"
+                className="form-control ef-input"
                 style={{ resize: "vertical" }}
                 value={form.bio}
                 placeholder="A brief description of the employee..."
@@ -1202,147 +1045,176 @@ export default function EmployeeForm({
           </div>
         )}
 
-        {/* ════════════════════ DETAILS ═══════════════════════════ */}
+        {/* ════════ DETAILS ════════ */}
         {tab === "details" && (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-              animation: "ef-fadein 0.2s ease-out",
-            }}
-          >
-            <div className="ef-section">
-              <p className="ef-section-title">Identity Information</p>
-              <div className="ef-grid-2" style={{ marginBottom: 16 }}>
-                <Field label="Employee ID">
-                  <input
-                    className="ef-input"
-                    value={form.employeeId}
-                    placeholder="Auto-generated if left empty"
-                    onChange={(e) => set("employeeId", e.target.value)}
-                  />
-                </Field>
-                <Field label="Blood Group">
-                  <select
-                    className="ef-input"
-                    value={form.bloodGroup}
-                    onChange={(e) => set("bloodGroup", e.target.value)}
-                  >
-                    <option value="">Select blood group</option>
-                    {BLOOD_GROUPS.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </div>
-              <div className="ef-grid-2">
-                <Field label="CNIC" error={errors.cnic} show={showErr("cnic")}>
-                  <input
-                    className={`ef-input${showErr("cnic") ? " err" : ""}`}
-                    value={form.cnic}
-                    placeholder="XXXXX-XXXXXXX-X"
-                    maxLength={15}
-                    onChange={(e) => {
-                      set("cnic", e.target.value);
-                    }}
-                    onBlur={() => touch("cnic")}
-                  />
-                </Field>
-                <Field label="Date of Birth">
-                  <input
-                    type="date"
-                    className="ef-input"
-                    value={form.dob?.split?.("T")?.[0] || ""}
-                    max={new Date().toISOString().split("T")[0]}
-                    onChange={(e) => set("dob", e.target.value)}
-                  />
-                </Field>
-              </div>
-            </div>
-
-            <div className="ef-section">
-              <div className="ef-grid-3">
-                <Field label="CNIC Issue Date">
-                  <input
-                    type="date"
-                    className="ef-input"
-                    value={form.cnicIssueDate?.split?.("T")?.[0] || ""}
-                    onChange={(e) => set("cnicIssueDate", e.target.value)}
-                  />
-                </Field>
-                <Field label="CNIC Expiry Date">
-                  <input
-                    type="date"
-                    className="ef-input"
-                    value={form.cnicExpiryDate?.split?.("T")?.[0] || ""}
-                    min={new Date().toISOString().split("T")[0]}
-                    onChange={(e) => set("cnicExpiryDate", e.target.value)}
-                  />
-                </Field>
-                <Field label="Joining Date">
-                  <input
-                    type="date"
-                    className="ef-input"
-                    value={form.joiningDate?.split?.("T")?.[0] || ""}
-                    max={new Date().toISOString().split("T")[0]}
-                    onChange={(e) => set("joiningDate", e.target.value)}
-                  />
-                </Field>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ════════════════════ EMERGENCY ══════════════════════════ */}
-        {tab === "emergency" && (
-          <div style={{ animation: "ef-fadein 0.2s ease-out" }}>
-            <div className="ef-section">
-              <p className="ef-section-title">Emergency Contact</p>
-
-              <div className="ef-grid-2" style={{ marginBottom: 16 }}>
-                <Field label="Contact Name">
-                  <input
-                    className="ef-input"
-                    value={form.emergencyContact?.name}
-                    placeholder="Full name"
-                    onChange={(e) => setEC("name", e.target.value)}
-                  />
-                </Field>
-                <Field label="Relationship">
-                  <input
-                    className="ef-input"
-                    value={form.emergencyContact?.relation}
-                    placeholder="e.g. Father, Spouse, Sibling"
-                    onChange={(e) => setEC("relation", e.target.value)}
-                  />
-                </Field>
-              </div>
-              <Field
-                label="Contact Phone Number"
-                error={errors.phone_ec}
-                show={showErr("phone_ec")}
+          <div className="ef-fadein">
+            <div className={sectionClass}>
+              <p
+                className={sectionTitle}
+                style={{ fontSize: 11, letterSpacing: "0.08em" }}
               >
-                <input
-                  className={`ef-input${showErr("phone_ec") ? " err" : ""}`}
-                  value={form.emergencyContact?.phone}
-                  placeholder="+92-300-1234567"
-                  onChange={(e) => setEC("phone", e.target.value)}
-                  onBlur={() => touch("phone_ec")}
-                />
-              </Field>
+                Identity Information
+              </p>
+              <div className="row g-3 mb-3">
+                <div className="col-md-6">
+                  <Field label="Employee ID">
+                    <input
+                      className="form-control ef-input"
+                      value={form.employeeId}
+                      placeholder="Auto-generated if left empty"
+                      onChange={(e) => set("employeeId", e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <div className="col-md-6">
+                  <Field label="Blood Group">
+                    <select
+                      className="form-select ef-input"
+                      value={form.bloodGroup}
+                      onChange={(e) => set("bloodGroup", e.target.value)}
+                    >
+                      <option value="">Select blood group</option>
+                      {BLOOD_GROUPS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              </div>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <Field
+                    label="CNIC"
+                    error={errors.cnic}
+                    show={showErr("cnic")}
+                  >
+                    <input
+                      className={`form-control ef-input${showErr("cnic") ? " is-invalid" : ""}`}
+                      value={form.cnic}
+                      placeholder="XXXXX-XXXXXXX-X"
+                      maxLength={15}
+                      onChange={(e) => set("cnic", e.target.value)}
+                      onBlur={() => touch("cnic")}
+                    />
+                  </Field>
+                </div>
+                <div className="col-md-6">
+                  <Field label="Date of Birth">
+                    <input
+                      type="date"
+                      className="form-control ef-input"
+                      value={form.dob?.split?.("T")?.[0] || ""}
+                      max={new Date().toISOString().split("T")[0]}
+                      onChange={(e) => set("dob", e.target.value)}
+                    />
+                  </Field>
+                </div>
+              </div>
+            </div>
+
+            <div className={sectionClass}>
+              <div className="row g-3">
+                <div className="col-md-4">
+                  <Field label="CNIC Issue Date">
+                    <input
+                      type="date"
+                      className="form-control ef-input"
+                      value={form.cnicIssueDate?.split?.("T")?.[0] || ""}
+                      onChange={(e) => set("cnicIssueDate", e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <div className="col-md-4">
+                  <Field label="CNIC Expiry Date">
+                    <input
+                      type="date"
+                      className="form-control ef-input"
+                      value={form.cnicExpiryDate?.split?.("T")?.[0] || ""}
+                      min={new Date().toISOString().split("T")[0]}
+                      onChange={(e) => set("cnicExpiryDate", e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <div className="col-md-4">
+                  <Field label="Joining Date">
+                    <input
+                      type="date"
+                      className="form-control ef-input"
+                      value={form.joiningDate?.split?.("T")?.[0] || ""}
+                      max={new Date().toISOString().split("T")[0]}
+                      onChange={(e) => set("joiningDate", e.target.value)}
+                    />
+                  </Field>
+                </div>
+              </div>
             </div>
           </div>
         )}
 
+        {/* ════════ EMERGENCY ════════ */}
+        {tab === "emergency" && (
+          <div className="ef-fadein">
+            <div className={sectionClass}>
+              <p
+                className={sectionTitle}
+                style={{ fontSize: 11, letterSpacing: "0.08em" }}
+              >
+                Emergency Contact
+              </p>
+              <div className="row g-3 mb-3">
+                <div className="col-md-6">
+                  <Field label="Contact Name">
+                    <input
+                      className="form-control ef-input"
+                      value={form.emergencyContact?.name}
+                      placeholder="Full name"
+                      onChange={(e) => setEC("name", e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <div className="col-md-6">
+                  <Field label="Relationship">
+                    <input
+                      className="form-control ef-input"
+                      value={form.emergencyContact?.relation}
+                      placeholder="e.g. Father, Spouse, Sibling"
+                      onChange={(e) => setEC("relation", e.target.value)}
+                    />
+                  </Field>
+                </div>
+              </div>
+              <div className="row">
+                <div className="col-md-6">
+                  <Field
+                    label="Contact Phone Number"
+                    error={errors.phone_ec}
+                    show={showErr("phone_ec")}
+                  >
+                    <input
+                      className={`form-control ef-input${showErr("phone_ec") ? " is-invalid" : ""}`}
+                      value={form.emergencyContact?.phone}
+                      placeholder="+92-300-1234567"
+                      onChange={(e) => setEC("phone", e.target.value)}
+                      onBlur={() => touch("phone_ec")}
+                    />
+                  </Field>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ════════ DEPENDENTS ════════ */}
         {tab === "dependents" && (
-          <div
-            className="ef-section"
-            style={{ animation: "ef-fadein 0.2s ease-out" }}
-          >
-            <p className="ef-section-title">Family & Dependents</p>
+          <div className={`${sectionClass} ef-fadein`}>
+            <p
+              className={sectionTitle}
+              style={{ fontSize: 11, letterSpacing: "0.08em" }}
+            >
+              Family & Dependents
+            </p>
             <DependentsManager
               dependents={form.dependents || []}
               onChange={(v) => set("dependents", v)}
@@ -1350,30 +1222,23 @@ export default function EmployeeForm({
           </div>
         )}
 
-        <div className="ef-submit-bar">
+        {/* ── Submit Bar ── */}
+        <div className="d-flex align-items-center justify-content-between bg-white border rounded-3 p-3 mt-4">
           <div>
             {submitAttempted &&
             Object.keys(errors).filter((k) => errors[k]).length > 0 ? (
               <div
-                className="ef-error-banner"
-                style={{ margin: 0, padding: "10px 14px" }}
+                className="d-flex align-items-start gap-2 rounded-2 px-3 py-2 ef-shake"
+                style={{ background: "#fef2f2", border: "1px solid #fecaca" }}
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#ef4444"
-                  strokeWidth="2"
-                  style={{ flexShrink: 0, marginTop: 1 }}
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
+                <MdWarning
+                  size={18}
+                  style={{ color: "#ef4444", flexShrink: 0, marginTop: 1 }}
+                />
                 <div>
                   <div
-                    style={{ fontSize: 13, fontWeight: 700, color: "#b91c1c" }}
+                    className="fw-bold"
+                    style={{ fontSize: 13, color: "#b91c1c" }}
                   >
                     {Object.keys(errors).filter((k) => errors[k]).length} error
                     {Object.keys(errors).filter((k) => errors[k]).length > 1
@@ -1387,7 +1252,7 @@ export default function EmployeeForm({
                 </div>
               </div>
             ) : (
-              <span style={{ fontSize: 13, color: "#9ca3af" }}>
+              <span className="text-muted" style={{ fontSize: 13 }}>
                 {isEdit
                   ? "Review your changes before saving."
                   : "All required fields must be filled."}
@@ -1396,7 +1261,7 @@ export default function EmployeeForm({
           </div>
           <button type="submit" className="ef-submit-btn" disabled={loading}>
             {loading ? (
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className="d-flex align-items-center gap-2">
                 <svg
                   width="16"
                   height="16"

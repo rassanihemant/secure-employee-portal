@@ -1,6 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
+import {
+  MdCheckCircle,
+  MdErrorOutline,
+  MdLock,
+  MdEmail,
+  MdSmartphone,
+  MdArrowBack,
+  MdPeople,
+  MdWarning,
+} from "react-icons/md";
 
 const api = axios.create({ baseURL: "/api" });
 
@@ -12,239 +22,97 @@ const STAGE = {
   ERROR: "error",
 };
 
+//Global Styles
 const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
 
-  .vp * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+  .vp * { font-family: 'Inter', sans-serif; }
 
-  .vp {
-    min-height: 100vh;
-    background: #f5f6fa;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 32px 16px 48px;
-  }
-
-  .vp-center {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  /* ── Card ── */
-  .vp-card {
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.05);
-    overflow: hidden;
-    width: 100%;
-    animation: vp-up .3s ease-out;
-  }
-  @keyframes vp-up {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  /* ── Card header band ── */
-  .vp-card-head {
-    padding: 24px 28px 20px;
-    border-bottom: 1px solid #f1f5f9;
-    background: #fafbff;
-  }
-
-  .vp-card-body { padding: 24px 28px 28px; }
-
-  /* ── Company row ── */
-  .vp-company-row {
-    display: flex; align-items: center; gap: 12px;
-    background: #f8faff; border: 1px solid #e8edf5;
-    border-radius: 10px; padding: 10px 14px;
-    margin-bottom: 20px;
-  }
-  .vp-company-icon {
-    width: 36px; height: 36px; border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 16px; flex-shrink: 0;
-  }
-  .vp-company-name { font-size: 13px; font-weight: 700; color: #111827; }
-  .vp-company-sub  { font-size: 11px; color: #6b7280; margin-top: 1px; font-family: 'JetBrains Mono', monospace; }
-
-  /* ── Step title ── */
-  .vp-step-title { font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 4px; }
-  .vp-step-sub   { font-size: 13px; color: #6b7280; margin-bottom: 22px; line-height: 1.5; }
-
-  /* ── Section label ── */
-  .vp-sec-lbl {
-    font-size: 11px; font-weight: 700; color: #6b7280;
-    text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;
-  }
-
-  /* ── Radio options ── */
-  .vp-radio-opt {
-    display: flex; align-items: center; gap: 14px;
-    padding: 14px 16px; border: 1.5px solid #e5e7eb;
-    border-radius: 10px; cursor: pointer; margin-bottom: 8px;
-    background: #fff; transition: all .15s;
-  }
-  .vp-radio-opt:hover { border-color: var(--tc); background: var(--tc-tint); }
-  .vp-radio-opt.active { border-color: var(--tc); background: var(--tc-tint); }
-  .vp-radio-icon { font-size: 20px; flex-shrink: 0; }
-  .vp-radio-lbl  { font-size: 14px; font-weight: 600; color: #111827; }
-  .vp-radio-det  { font-size: 12px; color: #6b7280; font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
-  .vp-radio-dot  {
-    width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; margin-left: auto;
-    border: 2px solid #d1d5db; display: flex; align-items: center; justify-content: center;
-    transition: all .15s;
-  }
-  .vp-radio-dot.active { background: var(--tc); border-color: var(--tc); }
-
-  /* ── OTP inputs ── */
-  .vp-otp-wrap { display: flex; gap: 8px; justify-content: center; margin-bottom: 6px; }
-  .vp-otp-box {
-    width: 50px; height: 58px; border: 1.5px solid #e5e7eb;
-    border-radius: 10px; text-align: center;
-    font-size: 24px; font-weight: 700;
-    font-family: 'JetBrains Mono', monospace;
-    color: #111827; background: #f9fafb;
-    outline: none; transition: all .15s; cursor: text;
-  }
-  .vp-otp-box:focus   { border-color: var(--tc); background: var(--tc-tint); box-shadow: 0 0 0 3px var(--tc-ring); }
-  .vp-otp-box.filled  { border-color: var(--tc); background: var(--tc-tint); }
-
-  /* ── Button ── */
-  .vp-btn {
-    width: 100%; padding: 12px; border: none; border-radius: 10px;
-    font-size: 14px; font-weight: 600; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    font-family: 'Inter', sans-serif; transition: all .15s;
-    color: #fff;
-  }
-  .vp-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 4px 14px var(--tc-shadow); }
-  .vp-btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
-
-  /* ── Error ── */
-  .vp-err {
-    display: flex; align-items: flex-start; gap: 9px;
-    background: #fef2f2; border: 1px solid #fecaca;
-    border-radius: 8px; padding: 10px 13px; margin-bottom: 16px;
-    font-size: 13px; color: #b91c1c; font-weight: 500; line-height: 1.4;
-    animation: vp-up .2s ease-out;
-  }
-
-  /* ── Spinner ── */
-  .vp-spin {
-    width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
-    border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
-    animation: vp-rotate .7s linear infinite;
-  }
+  @keyframes vp-up     { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
   @keyframes vp-rotate { to { transform: rotate(360deg); } }
 
-  /* ── Resend ── */
-  .vp-resend-timer { font-size: 12px; color: #6b7280; font-weight: 500; text-align: center; margin-top: 16px; }
+  .vp-anim { animation: vp-up .3s ease-out; }
+
+  /* OTP boxes — highly custom, no Bootstrap equivalent */
+  .vp-otp-wrap { display:flex; gap:8px; justify-content:center; margin-bottom:6px; }
+  .vp-otp-box {
+    width:50px; height:58px; border:1.5px solid #e5e7eb;
+    border-radius:10px; text-align:center;
+    font-size:24px; font-weight:700;
+    font-family:'JetBrains Mono',monospace;
+    color:#111827; background:#f9fafb;
+    outline:none; transition:all .15s; cursor:text;
+  }
+  .vp-otp-box:focus  { border-color:var(--tc); background:var(--tc-tint); box-shadow:0 0 0 3px var(--tc-ring); }
+  .vp-otp-box.filled { border-color:var(--tc); background:var(--tc-tint); }
+
+  /* Radio option — theme-tint hover, no Bootstrap equivalent */
+  .vp-radio-opt {
+    display:flex; align-items:center; gap:14px;
+    padding:14px 16px; border:1.5px solid #e5e7eb;
+    border-radius:10px; cursor:pointer; margin-bottom:8px;
+    background:#fff; transition:all .15s;
+  }
+  .vp-radio-opt:hover, .vp-radio-opt.active { border-color:var(--tc); background:var(--tc-tint); }
+  .vp-radio-dot {
+    width:20px; height:20px; border-radius:50%; flex-shrink:0; margin-left:auto;
+    border:2px solid #d1d5db; display:flex; align-items:center; justify-content:center;
+    transition:all .15s;
+  }
+  .vp-radio-dot.active { background:var(--tc); border-color:var(--tc); }
+
+  /* Send / verify button — theme colored */
+  .vp-btn {
+    width:100%; padding:12px; border:none; border-radius:10px;
+    font-size:14px; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    font-family:'Inter',sans-serif; transition:all .15s; color:#fff;
+  }
+  .vp-btn:hover:not(:disabled) { filter:brightness(1.08); transform:translateY(-1px); box-shadow:0 4px 14px var(--tc-shadow); }
+  .vp-btn:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+
+  /* Resend button */
   .vp-resend-btn {
-    background: none; border: none; font-size: 13px; font-weight: 600;
-    cursor: pointer; font-family: 'Inter', sans-serif; margin-top: 16px;
-    display: block; width: 100%; text-align: center;
-    padding: 8px; border-radius: 8px; transition: background .15s;
+    background:none; border:none; font-size:13px; font-weight:600;
+    cursor:pointer; font-family:'Inter',sans-serif;
+    display:block; width:100%; text-align:center;
+    padding:8px; border-radius:8px; transition:background .15s;
+    color:var(--tc);
   }
-  .vp-resend-btn:hover { background: #f1f5f9; }
+  .vp-resend-btn:hover { background:#f1f5f9; }
 
-  /* ── Verified layout ── */
-  .vp-verified-wrap {
-    width: 100%; max-width: 560px;
-    display: flex; flex-direction: column; gap: 16px;
-  }
-
-  /* ── ID Card ── */
+  /* ID card — pixel-perfect, inline styles intentionally kept */
   .vp-id-card {
-    border-radius: 16px; overflow: hidden;
-    box-shadow: 0 4px 20px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.06);
+    border-radius:16px; overflow:hidden;
+    box-shadow:0 4px 20px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.06);
   }
-  .vp-id-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 18px 22px 14px;
-  }
-  .vp-id-divider { height: 1px; margin: 0 22px; opacity: .25; }
-  .vp-id-body { display: flex; gap: 18px; padding: 16px 22px 18px; }
-  .vp-id-photo {
-    width: 90px; height: 112px; border-radius: 10px;
-    object-fit: cover; flex-shrink: 0;
-  }
+  .vp-id-head { display:flex; align-items:center; justify-content:space-between; padding:18px 22px 14px; }
+  .vp-id-divider { height:1px; margin:0 22px; opacity:.25; }
+  .vp-id-body { display:flex; gap:18px; padding:16px 22px 18px; }
+  .vp-id-photo { width:90px; height:112px; border-radius:10px; object-fit:cover; flex-shrink:0; }
   .vp-id-photo-placeholder {
-    width: 90px; height: 112px; border-radius: 10px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 30px; font-weight: 800; background: rgba(255,255,255,.15);
+    width:90px; height:112px; border-radius:10px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:30px; font-weight:800; background:rgba(255,255,255,.15);
   }
   .vp-id-foot {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 9px 22px; background: rgba(0,0,0,.22);
+    display:flex; align-items:center; justify-content:space-between;
+    padding:9px 22px; background:rgba(0,0,0,.22);
   }
-  .vp-id-foot-mono { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: rgba(255,255,255,.55); letter-spacing: 1.5px; }
+  .vp-id-foot-mono { font-family:'JetBrains Mono',monospace; font-size:9px; color:rgba(255,255,255,.55); letter-spacing:1.5px; }
 
-  /* ── Detail card ── */
-  .vp-detail-card {
-    background: #fff; border-radius: 14px;
-    box-shadow: 0 2px 8px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.04);
-    overflow: hidden; animation: vp-up .35s ease-out;
-  }
-  .vp-detail-head {
-    display: flex; align-items: center; gap: 10px;
-    padding: 16px 20px; border-bottom: 1px solid #f1f5f9;
-    background: #fafbff;
-  }
-  .vp-detail-title { font-size: 14px; font-weight: 700; color: #111827; }
-  .vp-detail-body  { padding: 20px; }
-
-  /* ── Field grid ── */
-  .vp-field-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px;
-  }
-  .vp-field-lbl { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .7px; margin-bottom: 3px; }
-  .vp-field-val { font-size: 13px; font-weight: 600; color: #111827; word-break: break-word; }
-
-  /* ── Dependent card ── */
+  /* Dependent item */
   .vp-dep-item {
-    display: flex; align-items: center; gap: 14px;
-    padding: 12px 16px; border: 1px solid #e5e7eb;
-    border-radius: 10px; margin-bottom: 8px; background: #fafbff;
-  }
-  .vp-dep-avatar {
-    width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center; font-size: 18px;
-    background: #f1f5f9;
-  }
-  .vp-dep-name { font-size: 14px; font-weight: 600; color: #111827; }
-  .vp-dep-rel  { font-size: 11px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
-  .vp-dep-dob  { font-size: 11px; color: #6b7280; font-family: 'JetBrains Mono', monospace; }
-
-  /* ── Verified badge ── */
-  .vp-verified-badge {
-    display: inline-flex; align-items: center; gap: 7px;
-    background: #f0fdf4; border: 1px solid #bbf7d0;
-    border-radius: 999px; padding: 7px 18px;
-    font-size: 13px; font-weight: 600; color: #15803d;
-    margin-bottom: 20px; animation: vp-up .25s ease-out;
+    display:flex; align-items:center; gap:14px;
+    padding:12px 16px; border:1px solid #e5e7eb;
+    border-radius:10px; margin-bottom:8px; background:#fafbff;
   }
 
-  /* ── Footer note ── */
-  .vp-page-footer { text-align: center; font-size: 12px; color: #9ca3af; padding: 8px 0 4px; }
-
-  /* ── Loading ── */
-  .vp-loading-spin {
-    width: 40px; height: 40px; border-radius: 50%;
-    border: 3px solid #e5e7eb; border-top-color: #1d4ed8;
-    animation: vp-rotate .8s linear infinite; margin: 0 auto 16px;
-  }
-  .vp-loading-txt { font-size: 14px; color: #6b7280; font-weight: 500; text-align: center; }
-
-  /* ── Security note ── */
-  .vp-sec-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; font-size: 12px; color: #9ca3af; }
+  /* Mono font util */
+  .font-mono { font-family:'JetBrains Mono',monospace !important; }
 
   @media (max-width: 480px) {
-    .vp-field-grid { grid-template-columns: 1fr; }
-    .vp-otp-box { width: 42px; height: 52px; font-size: 20px; }
+    .vp-otp-box { width:42px; height:52px; font-size:20px; }
   }
 `;
 
@@ -376,88 +244,100 @@ export default function VerifyPage() {
 
   const companyName = info?.company?.name || employee?.company?.name || "";
 
-  // ── LOADING ──
+  // ── LOADING ──────────────────────────────────────────────────────────────
   if (stage === STAGE.LOADING)
     return (
-      <div className="vp" style={{ ...cssVars, alignItems: "center" }}>
-        <style>{CSS}</style>
-        <div>
-          <div className="vp-loading-spin" />
-          <div className="vp-loading-txt">Verifying identity…</div>
+      <PageShell cssVars={cssVars} center>
+        <div className="text-center">
+          <Spinner color={tc} size={40} className="mx-auto mb-3" />
+          <div className="text-muted fw-500" style={{ fontSize: 14 }}>
+            Verifying identity…
+          </div>
         </div>
-      </div>
+      </PageShell>
     );
 
-  // ── ERROR ──
+  // ── ERROR ─────────────────────────────────────────────────────────────────
   if (stage === STAGE.ERROR)
     return (
-      <div className="vp" style={{ ...cssVars, alignItems: "center" }}>
-        <style>{CSS}</style>
+      <PageShell cssVars={cssVars} center>
         <div
-          style={{
-            background: "#fff",
-            borderRadius: 16,
-            padding: "40px 36px",
-            textAlign: "center",
-            maxWidth: 360,
-            width: "100%",
-            boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.05)",
-          }}
+          className="bg-white rounded-4 p-5 text-center shadow-sm vp-anim"
+          style={{ maxWidth: 360, width: "100%" }}
         >
-          <div style={{ fontSize: 44, marginBottom: 16 }}>🚫</div>
+          <div style={{ fontSize: 44 }} className="mb-3">
+            🚫
+          </div>
           <div
-            style={{
-              fontSize: 18,
-              fontWeight: 700,
-              color: "#111827",
-              marginBottom: 8,
-            }}
+            className="fw-bold mb-2"
+            style={{ fontSize: 18, color: "#111827" }}
           >
             Not Found
           </div>
-          <div style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.6 }}>
+          <div className="text-muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
             {error}
           </div>
         </div>
-      </div>
+      </PageShell>
     );
 
-  // ── CHANNEL ──
+  // ── CHANNEL ───────────────────────────────────────────────────────────────
   if (stage === STAGE.CHANNEL)
     return (
-      <div className="vp" style={{ ...cssVars, alignItems: "center" }}>
-        <style>{CSS}</style>
+      <PageShell cssVars={cssVars} center>
         <div style={{ width: "100%", maxWidth: 420 }}>
-          <div className="vp-card">
-            {/* Header */}
-            <div className="vp-card-head">
+          <div
+            className="bg-white rounded-4 overflow-hidden vp-anim"
+            style={{
+              boxShadow: "0 2px 8px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.05)",
+            }}
+          >
+            {/* Card head */}
+            <div
+              className="px-4 pt-4 pb-3 border-bottom"
+              style={{ background: "#fafbff" }}
+            >
               <CompanyRow
                 logo={logo}
                 name={companyName}
                 tc={tc}
                 sub={`${info?.employeeId} · ${info?.name}`}
               />
-              <div className="vp-step-title">Verify Your Identity</div>
-              <div className="vp-step-sub">
+              <div
+                className="fw-bold mb-1"
+                style={{ fontSize: 18, color: "#111827" }}
+              >
+                Verify Your Identity
+              </div>
+              <div
+                className="text-muted"
+                style={{ fontSize: 13, lineHeight: 1.5 }}
+              >
                 Choose how you'd like to receive your one-time code
               </div>
             </div>
 
-            <div className="vp-card-body">
-              <div className="vp-sec-lbl">Delivery Method</div>
+            {/* Card body */}
+            <div className="p-4">
+              <div
+                className="text-uppercase fw-bold text-secondary mb-2"
+                style={{ fontSize: 11, letterSpacing: 1 }}
+              >
+                Delivery Method
+              </div>
 
               {[
                 {
                   value: "email",
                   label: "Email Address",
                   detail: info?.maskedEmail,
-                  icon: "✉️",
+                  Icon: MdEmail,
                 },
                 {
                   value: "phone",
                   label: "Phone / SMS",
                   detail: info?.maskedPhone,
-                  icon: "📱",
+                  Icon: MdSmartphone,
                 },
               ].map((opt) => (
                 <div
@@ -465,89 +345,101 @@ export default function VerifyPage() {
                   className={`vp-radio-opt${channel === opt.value ? " active" : ""}`}
                   onClick={() => setChannel(opt.value)}
                 >
-                  <span className="vp-radio-icon">{opt.icon}</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="vp-radio-lbl">{opt.label}</div>
-                    <div className="vp-radio-det">{opt.detail}</div>
+                  <opt.Icon size={22} style={{ color: tc, flexShrink: 0 }} />
+                  <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                    <div
+                      className="fw-semibold"
+                      style={{ fontSize: 14, color: "#111827" }}
+                    >
+                      {opt.label}
+                    </div>
+                    <div
+                      className="font-mono"
+                      style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}
+                    >
+                      {opt.detail}
+                    </div>
                   </div>
                   <div
                     className={`vp-radio-dot${channel === opt.value ? " active" : ""}`}
                   >
                     {channel === opt.value && (
-                      <svg
-                        width="10"
-                        height="10"
-                        viewBox="0 0 10 10"
-                        fill="none"
-                      >
-                        <path
-                          d="M2 5l2.5 2.5L8 3"
-                          stroke="#fff"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
+                      <MdCheckCircle
+                        size={12}
+                        style={{ color: "#fff", margin: -1 }}
+                      />
                     )}
                   </div>
                 </div>
               ))}
 
-              {error && <ErrBox>{error}</ErrBox>}
+              {error && <ErrBox className="mb-3">{error}</ErrBox>}
 
               <button
-                className="vp-btn"
+                className="vp-btn mt-2"
                 onClick={sendOTP}
                 disabled={loading}
-                style={{ background: tc, marginTop: 8 }}
+                style={{ background: tc }}
               >
-                {loading && <span className="vp-spin" />}
+                {loading ? <Spinner /> : null}
                 {loading ? "Sending…" : "Send Verification Code"}
               </button>
 
-              <div className="vp-sec-note">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#9ca3af"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                >
-                  <rect x="3" y="11" width="18" height="11" rx="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
+              <div
+                className="d-flex align-items-center justify-content-center gap-1 mt-3 text-secondary"
+                style={{ fontSize: 12 }}
+              >
+                <MdLock size={12} />
                 Expires in 5 min · Single-use only
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </PageShell>
     );
 
-  // ── OTP ──
+  // ── OTP ───────────────────────────────────────────────────────────────────
   if (stage === STAGE.OTP)
     return (
-      <div className="vp" style={{ ...cssVars, alignItems: "center" }}>
-        <style>{CSS}</style>
+      <PageShell cssVars={cssVars} center>
         <div style={{ width: "100%", maxWidth: 420 }}>
-          <div className="vp-card">
-            <div className="vp-card-head">
+          <div
+            className="bg-white rounded-4 overflow-hidden vp-anim"
+            style={{
+              boxShadow: "0 2px 8px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.05)",
+            }}
+          >
+            {/* Card head */}
+            <div
+              className="px-4 pt-4 pb-3 border-bottom"
+              style={{ background: "#fafbff" }}
+            >
               <CompanyRow
                 logo={logo}
                 name={companyName}
                 tc={tc}
                 sub={`${info?.employeeId} · ${info?.name}`}
               />
-              <div className="vp-step-title">Enter Your Code</div>
-              <div className="vp-step-sub">
+              <div
+                className="fw-bold mb-1"
+                style={{ fontSize: 18, color: "#111827" }}
+              >
+                Enter Your Code
+              </div>
+              <div
+                className="text-muted"
+                style={{ fontSize: 13, lineHeight: 1.5 }}
+              >
                 We sent a 6-digit code to your {channel}
               </div>
             </div>
 
-            <div className="vp-card-body">
-              <div className="vp-sec-lbl" style={{ textAlign: "center" }}>
+            {/* Card body */}
+            <div className="p-4">
+              <div
+                className="text-uppercase fw-bold text-secondary text-center mb-2"
+                style={{ fontSize: 11, letterSpacing: 1 }}
+              >
                 Verification Code
               </div>
 
@@ -567,42 +459,48 @@ export default function VerifyPage() {
                 ))}
               </div>
 
-              {error && <ErrBox style={{ marginTop: 14 }}>{error}</ErrBox>}
+              {error && <ErrBox className="mt-3 mb-0">{error}</ErrBox>}
 
               <button
-                className="vp-btn"
+                className="vp-btn mt-4"
                 onClick={verifyOTP}
                 disabled={loading}
-                style={{ background: tc, marginTop: 18 }}
+                style={{ background: tc }}
               >
-                {loading && <span className="vp-spin" />}
+                {loading ? <Spinner /> : null}
                 {loading ? "Verifying…" : "Verify & Continue"}
               </button>
 
               {countdown > 0 ? (
-                <div className="vp-resend-timer">
+                <div
+                  className="text-center text-muted mt-3"
+                  style={{ fontSize: 12, fontWeight: 500 }}
+                >
                   Resend available in{" "}
                   <strong style={{ color: tc }}>{countdown}s</strong>
                 </div>
               ) : (
                 <button
-                  className="vp-resend-btn"
-                  style={{ color: tc }}
+                  className="vp-resend-btn mt-3"
                   onClick={() => {
                     setStage(STAGE.CHANNEL);
                     setError("");
                   }}
                 >
-                  ← Change Method / Resend
+                  <MdArrowBack
+                    size={13}
+                    style={{ verticalAlign: "middle", marginRight: 4 }}
+                  />
+                  Change Method / Resend
                 </button>
               )}
             </div>
           </div>
         </div>
-      </div>
+      </PageShell>
     );
 
-  // ── VERIFIED ──
+  // ── VERIFIED ──────────────────────────────────────────────────────────────
   if (stage === STAGE.VERIFIED && employee) {
     const empTheme = employee.company?.themeColor || tc;
     const empCompany = employee.company?.name || companyName;
@@ -617,36 +515,35 @@ export default function VerifyPage() {
       "--tc-ring": `${empTheme}30`,
       "--tc-shadow": `${empTheme}40`,
     };
-
     const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
 
     return (
-      <div className="vp" style={{ ...empVars }}>
-        <style>{CSS}</style>
-        <div className="vp-verified-wrap">
+      <PageShell cssVars={empVars}>
+        <div
+          style={{ width: "100%", maxWidth: 560 }}
+          className="d-flex flex-column gap-3"
+        >
           {/* Verified badge */}
-          <div style={{ textAlign: "center" }}>
-            <span className="vp-verified-badge">
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#15803d"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              >
-                <path d="M20 6L9 17l-5-5" />
-              </svg>
+          <div className="text-center">
+            <span
+              className="d-inline-flex align-items-center gap-2 rounded-pill px-4 py-2 fw-semibold vp-anim"
+              style={{
+                background: "#f0fdf4",
+                border: "1px solid #bbf7d0",
+                fontSize: 13,
+                color: "#15803d",
+              }}
+            >
+              <MdCheckCircle size={16} style={{ color: "#16a34a" }} />
               Identity Verified
             </span>
           </div>
 
-          {/* ── ID Card ── */}
+          {/* ── ID Card — inline styles kept (pixel-perfect, dynamic theme) ── */}
           <div
             className="vp-id-card"
             style={{
-              background: `linear-gradient(135deg, ${empTheme} 0%, ${empTheme}cc 100%)`,
+              background: `linear-gradient(135deg, ${empTheme} 50%, ${empTheme}cc 100%)`,
             }}
           >
             {/* Gold strip */}
@@ -778,7 +675,6 @@ export default function VerifyPage() {
                   </div>
                 )}
               </div>
-
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
@@ -866,14 +762,27 @@ export default function VerifyPage() {
             </div>
           </div>
 
-          {/* ── Full Details ── */}
-          <div className="vp-detail-card">
-            <div className="vp-detail-head">
+          {/* ── Employee Details ── */}
+          <div
+            className="bg-white rounded-4 overflow-hidden vp-anim"
+            style={{
+              boxShadow: "0 2px 8px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.04)",
+            }}
+          >
+            <div
+              className="d-flex align-items-center gap-2 px-4 py-3 border-bottom"
+              style={{ background: "#fafbff" }}
+            >
               <span style={{ fontSize: 16 }}>👤</span>
-              <span className="vp-detail-title">Employee Details</span>
+              <span
+                className="fw-bold"
+                style={{ fontSize: 14, color: "#111827" }}
+              >
+                Employee Details
+              </span>
             </div>
-            <div className="vp-detail-body">
-              <div className="vp-field-grid">
+            <div className="p-4">
+              <div className="row g-3">
                 {[
                   {
                     lbl: "Full Name",
@@ -891,14 +800,19 @@ export default function VerifyPage() {
                   { lbl: "CNIC Issue Date", val: fmt(employee.cnicIssueDate) },
                   { lbl: "CNIC Expiry", val: fmt(employee.cnicExpiryDate) },
                 ].map((f) => (
-                  <div key={f.lbl}>
-                    <div className="vp-field-lbl">{f.lbl}</div>
+                  <div key={f.lbl} className="col-6">
                     <div
-                      className="vp-field-val"
+                      className="text-uppercase fw-semibold text-secondary mb-1"
+                      style={{ fontSize: 11, letterSpacing: ".7px" }}
+                    >
+                      {f.lbl}
+                    </div>
+                    <div
+                      className={`fw-semibold${f.mono ? " font-mono" : ""}`}
                       style={{
-                        fontFamily: f.mono
-                          ? "'JetBrains Mono',monospace"
-                          : "inherit",
+                        fontSize: 13,
+                        color: "#111827",
+                        wordBreak: "break-word",
                       }}
                     >
                       {f.val}
@@ -908,14 +822,11 @@ export default function VerifyPage() {
               </div>
 
               {employee.bio && (
-                <div
-                  style={{
-                    marginTop: 18,
-                    paddingTop: 18,
-                    borderTop: "1px solid #f1f5f9",
-                  }}
-                >
-                  <div className="vp-field-lbl" style={{ marginBottom: 6 }}>
+                <div className="mt-4 pt-4 border-top">
+                  <div
+                    className="text-uppercase fw-semibold text-secondary mb-2"
+                    style={{ fontSize: 11, letterSpacing: ".7px" }}
+                  >
                     Bio
                   </div>
                   <div
@@ -927,28 +838,14 @@ export default function VerifyPage() {
               )}
 
               {employee.emergencyContact?.name && (
-                <div
-                  style={{
-                    marginTop: 18,
-                    paddingTop: 18,
-                    borderTop: "1px solid #f1f5f9",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      marginBottom: 10,
-                    }}
-                  >
+                <div className="mt-4 pt-4 border-top">
+                  <div className="d-flex align-items-center gap-2 mb-2">
                     <span style={{ fontSize: 14 }}>🚨</span>
                     <span
+                      className="text-uppercase fw-bold"
                       style={{
                         fontSize: 11,
-                        fontWeight: 700,
                         color: "#dc2626",
-                        textTransform: "uppercase",
                         letterSpacing: ".7px",
                       }}
                     >
@@ -956,25 +853,19 @@ export default function VerifyPage() {
                     </span>
                   </div>
                   <div
+                    className="rounded-3 p-3"
                     style={{
                       background: "#fef2f2",
                       border: "1px solid #fecaca",
-                      borderRadius: 10,
-                      padding: "12px 14px",
                     }}
                   >
                     <div
-                      style={{
-                        fontSize: 14,
-                        fontWeight: 700,
-                        color: "#111827",
-                      }}
+                      className="fw-bold"
+                      style={{ fontSize: 14, color: "#111827" }}
                     >
                       {employee.emergencyContact.name}
                     </div>
-                    <div
-                      style={{ fontSize: 12, color: "#6b7280", marginTop: 3 }}
-                    >
+                    <div className="text-muted mt-1" style={{ fontSize: 12 }}>
                       {employee.emergencyContact.relation} ·{" "}
                       {employee.emergencyContact.phone}
                     </div>
@@ -986,25 +877,32 @@ export default function VerifyPage() {
 
           {/* ── Dependents ── */}
           {employee.dependents?.length > 0 && (
-            <div className="vp-detail-card">
-              <div className="vp-detail-head">
+            <div
+              className="bg-white rounded-4 overflow-hidden vp-anim"
+              style={{
+                boxShadow:
+                  "0 2px 8px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.04)",
+              }}
+            >
+              <div
+                className="d-flex align-items-center gap-2 px-4 py-3 border-bottom"
+                style={{ background: "#fafbff" }}
+              >
                 <span style={{ fontSize: 16 }}>👨‍👩‍👧‍👦</span>
-                <span className="vp-detail-title">Family & Dependents</span>
                 <span
-                  style={{
-                    marginLeft: "auto",
-                    background: empTheme,
-                    color: "#fff",
-                    borderRadius: 20,
-                    padding: "2px 10px",
-                    fontSize: 12,
-                    fontWeight: 700,
-                  }}
+                  className="fw-bold"
+                  style={{ fontSize: 14, color: "#111827" }}
+                >
+                  Family & Dependents
+                </span>
+                <span
+                  className="ms-auto rounded-pill fw-bold text-white px-3 py-1"
+                  style={{ background: empTheme, fontSize: 12 }}
                 >
                   {employee.dependents.length}
                 </span>
               </div>
-              <div className="vp-detail-body">
+              <div className="p-4">
                 {employee.dependents.map((dep, i) => {
                   const rel = dep.relation?.toLowerCase() || "";
                   const emoji =
@@ -1021,23 +919,39 @@ export default function VerifyPage() {
                           : "👤";
                   return (
                     <div key={i} className="vp-dep-item">
-                      <div className="vp-dep-avatar">{emoji}</div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="vp-dep-name">{dep.name}</div>
-                        <div className="vp-dep-rel">{dep.relation}</div>
+                      <div
+                        className="d-flex align-items-center justify-content-center rounded-circle bg-light flex-shrink-0"
+                        style={{ width: 40, height: 40, fontSize: 18 }}
+                      >
+                        {emoji}
                       </div>
-                      <div style={{ textAlign: "right", flexShrink: 0 }}>
+                      <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                        <div
+                          className="fw-semibold"
+                          style={{ fontSize: 14, color: "#111827" }}
+                        >
+                          {dep.name}
+                        </div>
+                        <div
+                          className="text-uppercase fw-semibold text-secondary mt-1"
+                          style={{ fontSize: 11, letterSpacing: ".5px" }}
+                        >
+                          {dep.relation}
+                        </div>
+                      </div>
+                      <div className="text-end flex-shrink-0">
                         {dep.dob && (
-                          <div className="vp-dep-dob">DOB: {fmt(dep.dob)}</div>
+                          <div
+                            className="font-mono text-secondary"
+                            style={{ fontSize: 11 }}
+                          >
+                            DOB: {fmt(dep.dob)}
+                          </div>
                         )}
                         {dep.cnic && (
                           <div
-                            style={{
-                              fontSize: 11,
-                              color: "#9ca3af",
-                              fontFamily: "'JetBrains Mono',monospace",
-                              marginTop: 3,
-                            }}
+                            className="font-mono text-secondary mt-1"
+                            style={{ fontSize: 11 }}
                           >
                             {dep.cnic}
                           </div>
@@ -1051,52 +965,65 @@ export default function VerifyPage() {
           )}
 
           {employee.dependents?.length === 0 && (
-            <div className="vp-detail-card">
-              <div style={{ padding: "28px", textAlign: "center" }}>
-                <div style={{ fontSize: 32, marginBottom: 8 }}>👨‍👩‍👧‍👦</div>
-                <div
-                  style={{ fontSize: 13, color: "#6b7280", fontWeight: 500 }}
-                >
-                  No dependents registered
-                </div>
+            <div
+              className="bg-white rounded-4 text-center p-5 vp-anim"
+              style={{ boxShadow: "0 2px 8px rgba(0,0,0,.06)" }}
+            >
+              <MdPeople size={32} className="text-secondary mb-2" />
+              <div className="text-muted fw-500" style={{ fontSize: 13 }}>
+                No dependents registered
               </div>
             </div>
           )}
 
-          <div className="vp-page-footer">
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#9ca3af"
-              strokeWidth="2"
-              strokeLinecap="round"
-              style={{
-                display: "inline",
-                marginRight: 5,
-                verticalAlign: "middle",
-              }}
-            >
-              <rect x="3" y="11" width="18" height="11" rx="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
+          {/* Page footer */}
+          <div
+            className="text-center text-secondary pb-2"
+            style={{ fontSize: 12 }}
+          >
+            <MdLock
+              size={12}
+              style={{ verticalAlign: "middle", marginRight: 4 }}
+            />
             Verified · {empCompany} HR Portal
           </div>
         </div>
-      </div>
+      </PageShell>
     );
   }
 
   return null;
 }
 
-/* ── Shared components ── */
+// ─── Page shell ───────────────────────────────────────────────────────────────
+function PageShell({ children, cssVars, center }) {
+  return (
+    <div
+      className={`vp d-flex ${center ? "align-items-center" : "align-items-start"} justify-content-center`}
+      style={{
+        minHeight: "100vh",
+        background: "#f5f6fa",
+        padding: "32px 16px 48px",
+        ...cssVars,
+      }}
+    >
+      <style>{CSS}</style>
+      {children}
+    </div>
+  );
+}
 
+// ─── Company row ──────────────────────────────────────────────────────────────
 function CompanyRow({ logo, name, tc, sub }) {
   return (
-    <div className="vp-company-row">
-      <div className="vp-company-icon" style={{ background: `${tc}15` }}>
+    <div
+      className="d-flex align-items-center gap-3 rounded-3 p-3 mb-3 border"
+      style={{ background: "#f8faff", borderColor: "#e8edf5" }}
+    >
+      <div
+        className="d-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
+        style={{ width: 36, height: 36, background: `${tc}15` }}
+      >
         {logo ? (
           <img
             src={logo}
@@ -1105,35 +1032,56 @@ function CompanyRow({ logo, name, tc, sub }) {
             onError={(e) => (e.target.style.display = "none")}
           />
         ) : (
-          <span style={{ fontSize: 16 }}>🔐</span>
+          <MdLock size={18} style={{ color: tc }} />
         )}
       </div>
       <div style={{ minWidth: 0 }}>
-        <div className="vp-company-name">{name}</div>
-        <div className="vp-company-sub">{sub}</div>
+        <div className="fw-bold" style={{ fontSize: 13, color: "#111827" }}>
+          {name}
+        </div>
+        <div className="font-mono text-secondary mt-1" style={{ fontSize: 11 }}>
+          {sub}
+        </div>
       </div>
     </div>
   );
 }
 
-function ErrBox({ children, style }) {
+// ─── Error box ────────────────────────────────────────────────────────────────
+function ErrBox({ children, className = "" }) {
   return (
-    <div className="vp-err" style={style}>
-      <svg
-        width="15"
-        height="15"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="#b91c1c"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        style={{ flexShrink: 0, marginTop: 1 }}
-      >
-        <circle cx="12" cy="12" r="10" />
-        <line x1="12" y1="8" x2="12" y2="12" />
-        <line x1="12" y1="16" x2="12.01" y2="16" />
-      </svg>
+    <div
+      className={`d-flex align-items-start gap-2 rounded-2 px-3 py-2 vp-anim ${className}`}
+      style={{
+        background: "#fef2f2",
+        border: "1px solid #fecaca",
+        fontSize: 13,
+        color: "#b91c1c",
+        fontWeight: 500,
+        lineHeight: 1.4,
+      }}
+    >
+      <MdWarning size={16} style={{ flexShrink: 0, marginTop: 1 }} />
       {children}
     </div>
+  );
+}
+
+// ─── Spinner ──────────────────────────────────────────────────────────────────
+function Spinner({ size = 16, color = "#fff", className = "" }) {
+  return (
+    <span
+      className={className}
+      style={{
+        display: "inline-block",
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        flexShrink: 0,
+        border: `${size <= 20 ? 2 : 3}px solid ${color === "#fff" ? "rgba(255,255,255,.3)" : "#e5e7eb"}`,
+        borderTopColor: color,
+        animation: "vp-rotate .7s linear infinite",
+      }}
+    />
   );
 }
