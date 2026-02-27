@@ -21,7 +21,7 @@ import {
   MdRefresh,
 } from "react-icons/md";
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+//Styles
 const STYLES = `
   @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap');
 
@@ -137,7 +137,7 @@ const STYLES = `
   }
 `;
 
-// ─── Confirm Modal ─────────────────────────────────────────────────────────────
+//Confirm Modal
 function ConfirmModal({ type, employeeName, onConfirm, onCancel }) {
   const isDelete = type === "delete";
   const isReactivate = type === "reactivate";
@@ -220,17 +220,17 @@ function ConfirmModal({ type, employeeName, onConfirm, onCancel }) {
   );
 }
 
-// ─── Main Dashboard ───────────────────────────────────────────────────────────
+//Main Dashboard
 export default function AdminDashboard() {
   const { company } = useAuthStore();
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [dept, setDept] = useState("");
-  const [statusFilter, setStatusFilter] = useState("active"); // "active" | "inactive"
+  const [statusFilter, setStatusFilter] = useState("active");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [modal, setModal] = useState(null); // { type: "delete"|"deactivate", id, name }
+  const [modal, setModal] = useState(null);
   const navigate = useNavigate();
 
   const themeColor = company?.themeColor || "#1a56db";
@@ -256,7 +256,6 @@ export default function AdminDashboard() {
     fetchEmployees();
   }, [search, dept, page, statusFilter]);
 
-  // ── Deactivate (soft delete) ──
   const handleDeactivate = async () => {
     const { id, name } = modal;
     setModal(null);
@@ -269,7 +268,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // ── Reactivate ──
   const handleReactivate = async () => {
     const { id, name } = modal;
     setModal(null);
@@ -282,7 +280,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // ── Permanent delete ──
   const handlePermanentDelete = async () => {
     const { id, name } = modal;
     setModal(null);
@@ -324,7 +321,7 @@ export default function AdminDashboard() {
       <div className="ad-wrap" style={{ "--theme": themeColor }}>
         <style>{STYLES}</style>
 
-        {/* ── Confirm modal ── */}
+        {/* Confirm modal */}
         {modal && (
           <ConfirmModal
             type={modal.type}
@@ -340,7 +337,7 @@ export default function AdminDashboard() {
           />
         )}
 
-        {/* ── Page header ── */}
+        {/* Page header */}
         <div className="d-flex justify-content-between align-items-start mb-4 ad-fadein">
           <div className="d-flex align-items-center gap-2">
             <div
@@ -376,7 +373,7 @@ export default function AdminDashboard() {
           </Link>
         </div>
 
-        {/* ── Stat cards ── */}
+        {/* Stat cards */}
         <div className="row g-3 mb-4">
           {stats.map((s, i) => (
             <div key={s.label} className="col-md-4">
@@ -421,12 +418,10 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* ── Search / filter bar ── */}
         <div
           className="bg-white border rounded-3 p-3 mb-3 d-flex align-items-center flex-wrap gap-2"
           style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}
         >
-          {/* Search input */}
           <div
             className="position-relative flex-grow-1"
             style={{ minWidth: 200 }}
@@ -455,7 +450,6 @@ export default function AdminDashboard() {
             />
           </div>
 
-          {/* Department filter */}
           <select
             className="form-select ad-input"
             value={dept}
@@ -480,7 +474,6 @@ export default function AdminDashboard() {
             ))}
           </select>
 
-          {/* ── Status filter tabs ── */}
           <div className="d-flex gap-1 ms-auto">
             {[
               { key: "active", label: "Active" },
@@ -517,7 +510,7 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        {/* ── Employee list ── */}
+        {/* Employee list */}
         <div
           className="bg-white border rounded-3 overflow-hidden ad-fadein"
           style={{
@@ -592,7 +585,7 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        {/* ── Pagination ── */}
+        {/*  Pagination  */}
         {totalPages > 1 && (
           <div className="d-flex justify-content-between align-items-center mt-3">
             <span className="text-muted" style={{ fontSize: 13 }}>
@@ -639,7 +632,7 @@ export default function AdminDashboard() {
   );
 }
 
-// ─── Employee Row ─────────────────────────────────────────────────────────────
+//Employee Row
 function EmployeeRow({
   employee,
   themeColor,
@@ -651,7 +644,7 @@ function EmployeeRow({
   index,
 }) {
   const cardUrl = `/${companySlug}/${employee.employeeId}`;
-  const isActive = employee.isActive !== false; // default true if field missing
+  const isActive = employee.isActive !== false;
 
   return (
     <div
@@ -737,7 +730,6 @@ function EmployeeRow({
         {employee.employeeId}
       </div>
 
-      {/* Status — dynamic based on isActive */}
       <div>
         <span
           className="badge rounded-pill fw-bold"
@@ -772,7 +764,6 @@ function EmployeeRow({
         >
           <MdCreditCard size={13} /> Card
         </a>
-        {/* Deactivate — active employees only */}
         {isActive ? (
           <button
             className="btn btn-sm btn-outline-warning d-flex align-items-center justify-content-center"
@@ -783,7 +774,6 @@ function EmployeeRow({
             <MdBlock size={13} />
           </button>
         ) : (
-          /* Reactivate — inactive employees only */
           <button
             className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 fw-semibold"
             style={{ fontSize: 12, padding: "5px 10px" }}
@@ -793,7 +783,6 @@ function EmployeeRow({
             <MdRefresh size={13} /> Activate
           </button>
         )}
-        {/* Permanent delete — always visible */}
         <button
           className="btn btn-sm btn-outline-danger d-flex align-items-center justify-content-center"
           style={{ fontSize: 12, padding: "5px 8px" }}

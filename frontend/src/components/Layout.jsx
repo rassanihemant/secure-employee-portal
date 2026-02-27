@@ -40,7 +40,7 @@ export default function Layout({ children }) {
 
   return (
     <div className="d-flex min-vh-100 bg-light">
-      {/* ── Sidebar ── */}
+      {/*  Sidebar  */}
       <nav
         className="d-flex flex-column flex-shrink-0 text-white"
         style={{
@@ -222,7 +222,7 @@ export default function Layout({ children }) {
         </div>
       </nav>
 
-      {/* ── Page Wrapper ── */}
+      {/*  Page Wrapper  */}
       <div
         className="d-flex flex-column flex-grow-1 min-vh-100"
         style={{ marginLeft: 70 }}

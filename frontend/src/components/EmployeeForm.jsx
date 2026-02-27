@@ -175,7 +175,7 @@ function Field({ label, required, error, show, children }) {
   );
 }
 
-// ─── Profile Picture Uploader ──────────────────────────────────────────────
+//Profile Picture Uploader
 function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -345,7 +345,7 @@ function ProfilePictureUploader({ value, onChange, firstName, lastName }) {
   );
 }
 
-// ─── Dependent Form Panel ──────────────────────────────────────────────────
+//Dependent Form Panel
 function DepForm({
   dep,
   setDep,
@@ -479,7 +479,7 @@ function DepForm({
   );
 }
 
-// ─── Dependents Manager ────────────────────────────────────────────────────
+//Managing Dependents
 function DependentsManager({ dependents = [], onChange }) {
   const empty = { name: "", relation: "", dob: "", cnic: "" };
   const [adding, setAdding] = useState(false);
@@ -706,7 +706,7 @@ function DependentsManager({ dependents = [], onChange }) {
   );
 }
 
-// ─── Tab Icons ─────────────────────────────────────────────────────────────
+//Tab Icons
 const TAB_ICONS = {
   basic: <MdPerson size={15} />,
   details: <MdCalendarMonth size={15} />,
@@ -714,7 +714,7 @@ const TAB_ICONS = {
   dependents: <MdPeopleAlt size={15} />,
 };
 
-// ─── Main Form ─────────────────────────────────────────────────────────────
+//Main Form
 export default function EmployeeForm({
   initialData = {},
   departments = [],
@@ -881,7 +881,7 @@ export default function EmployeeForm({
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        {/* ════════ BASIC INFO ════════ */}
+        {/* BASIC INFO  */}
         {tab === "basic" && (
           <div className="ef-fadein">
             <div className={sectionClass}>
@@ -1045,7 +1045,7 @@ export default function EmployeeForm({
           </div>
         )}
 
-        {/* ════════ DETAILS ════════ */}
+        {/*  DETAILS  */}
         {tab === "details" && (
           <div className="ef-fadein">
             <div className={sectionClass}>
@@ -1153,7 +1153,7 @@ export default function EmployeeForm({
           </div>
         )}
 
-        {/* ════════ EMERGENCY ════════ */}
+        {/*  EMERGENCY  */}
         {tab === "emergency" && (
           <div className="ef-fadein">
             <div className={sectionClass}>
@@ -1206,7 +1206,7 @@ export default function EmployeeForm({
           </div>
         )}
 
-        {/* ════════ DEPENDENTS ════════ */}
+        {/*  DEPENDENTS  */}
         {tab === "dependents" && (
           <div className={`${sectionClass} ef-fadein`}>
             <p
@@ -1222,7 +1222,7 @@ export default function EmployeeForm({
           </div>
         )}
 
-        {/* ── Submit Bar ── */}
+        {/*  Submit Bar  */}
         <div className="d-flex align-items-center justify-content-between bg-white border rounded-3 p-3 mt-4">
           <div>
             {submitAttempted &&
