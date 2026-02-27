@@ -244,7 +244,7 @@ export default function VerifyPage() {
 
   const companyName = info?.company?.name || employee?.company?.name || "";
 
-  // ── LOADING ──────────────────────────────────────────────────────────────
+  //LOADING
   if (stage === STAGE.LOADING)
     return (
       <PageShell cssVars={cssVars} center>
@@ -257,7 +257,7 @@ export default function VerifyPage() {
       </PageShell>
     );
 
-  // ── ERROR ─────────────────────────────────────────────────────────────────
+  //ERROR
   if (stage === STAGE.ERROR)
     return (
       <PageShell cssVars={cssVars} center>
@@ -281,7 +281,7 @@ export default function VerifyPage() {
       </PageShell>
     );
 
-  // ── CHANNEL ───────────────────────────────────────────────────────────────
+  //CHANNEL
   if (stage === STAGE.CHANNEL)
     return (
       <PageShell cssVars={cssVars} center>
@@ -398,7 +398,7 @@ export default function VerifyPage() {
       </PageShell>
     );
 
-  // ── OTP ───────────────────────────────────────────────────────────────────
+  //OTP
   if (stage === STAGE.OTP)
     return (
       <PageShell cssVars={cssVars} center>
@@ -500,7 +500,7 @@ export default function VerifyPage() {
       </PageShell>
     );
 
-  // ── VERIFIED ──────────────────────────────────────────────────────────────
+  //VERIFIED
   if (stage === STAGE.VERIFIED && employee) {
     const empTheme = employee.company?.themeColor || tc;
     const empCompany = employee.company?.name || companyName;
@@ -539,7 +539,6 @@ export default function VerifyPage() {
             </span>
           </div>
 
-          {/* ── ID Card — inline styles kept (pixel-perfect, dynamic theme) ── */}
           <div
             className="vp-id-card"
             style={{
@@ -995,7 +994,7 @@ export default function VerifyPage() {
   return null;
 }
 
-// ─── Page shell ───────────────────────────────────────────────────────────────
+//Page shell
 function PageShell({ children, cssVars, center }) {
   return (
     <div
@@ -1013,7 +1012,7 @@ function PageShell({ children, cssVars, center }) {
   );
 }
 
-// ─── Company row ──────────────────────────────────────────────────────────────
+//Company row
 function CompanyRow({ logo, name, tc, sub }) {
   return (
     <div
@@ -1047,7 +1046,7 @@ function CompanyRow({ logo, name, tc, sub }) {
   );
 }
 
-// ─── Error box ────────────────────────────────────────────────────────────────
+//Error box
 function ErrBox({ children, className = "" }) {
   return (
     <div
@@ -1067,7 +1066,7 @@ function ErrBox({ children, className = "" }) {
   );
 }
 
-// ─── Spinner ──────────────────────────────────────────────────────────────────
+//Spinner
 function Spinner({ size = 16, color = "#fff", className = "" }) {
   return (
     <span

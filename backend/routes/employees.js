@@ -1,5 +1,6 @@
 import express from "express";
 import QRCode from "qrcode";
+import db from "../config/database.js";
 import Employee from "../models/Employee.js";
 import User from "../models/User.js";
 import Company from "../models/Company.js";
@@ -12,30 +13,38 @@ import {
 const router = express.Router();
 router.use(authenticate, companyIsolation);
 
-const companyAllowsEmployeeLogin = (companyId) => {
-  const company = Company.findById(companyId);
-  return company?.allowEmployeeLogin !== false;
-};
-
-router.get("/", requireAdmin, async (req, res) => {
+// ─── GET all employees (admin) ────────────────────────────────────────────────
+router.get("/", requireAdmin, (req, res) => {
   try {
-    const { department, search, page = 1, limit = 20 } = req.query;
+    const { department, search, page = 1, limit = 20, status } = req.query;
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
-    const total = Employee.countDocuments({ company: req.companyId });
 
-    const findQuery = { company: req.companyId, isActive: true };
-    if (department) findQuery.department = department;
+    // Build where object matching Employee.find() signature
+    const where = { company: req.companyId };
+
+    // Status filter: "active" | "inactive" | "all" (or missing = all)
+    if (status === "active") where.isActive = true;
+    else if (status === "inactive") where.isActive = false;
+    // "all" or missing → no isActive filter, returns everyone
+
+    if (department) where.department = department;
+
     if (search) {
-      findQuery.$or = [
-        { firstName: { $regex: search, $options: "i" } },
-        { lastName: { $regex: search, $options: "i" } },
-        { employeeId: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
+      where.$or = [
+        { firstName: { $regex: search } },
+        { lastName: { $regex: search } },
+        { employeeId: { $regex: search } },
+        { email: { $regex: search } },
       ];
     }
 
-    const employees = Employee.find(findQuery, {
+    // Get all matching rows first for accurate total count
+    const allMatching = Employee.find(where);
+    const total = allMatching.length;
+
+    // Then get the paginated slice
+    const employees = Employee.find(where, {
       skip,
       limit: parseInt(limit),
     });
@@ -52,6 +61,7 @@ router.get("/", requireAdmin, async (req, res) => {
   }
 });
 
+// ─── GET employee's own profile ───────────────────────────────────────────────
 router.get("/profile", (req, res) => {
   try {
     if (req.user.role === "admin") {
@@ -65,6 +75,32 @@ router.get("/profile", (req, res) => {
   }
 });
 
+// ─── PERMANENT DELETE ─────────────────────────────────────────────────────────
+// ⚠️ Must be defined BEFORE /:id or Express will treat "permanent" as an id param
+router.delete("/:id/permanent", requireAdmin, (req, res) => {
+  try {
+    // Verify employee belongs to this company
+    const employee = Employee.findOne({
+      _id: req.params.id,
+      company: req.companyId,
+    });
+    if (!employee) return res.status(404).json({ error: "Employee not found" });
+
+    // Delete linked user account first (foreign key cascade may cover this,
+    // but being explicit is safer)
+    db.prepare(`DELETE FROM users WHERE employee_ref = ?`).run(employee.id);
+
+    // Hard delete the employee row
+    Employee.delete(employee.id);
+
+    res.json({ message: "Employee permanently deleted" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── GET single employee by ID (admin) ───────────────────────────────────────
 router.get("/:id", requireAdmin, (req, res) => {
   try {
     const employee = Employee.findOne({
@@ -78,6 +114,7 @@ router.get("/:id", requireAdmin, (req, res) => {
   }
 });
 
+// ─── CREATE employee (admin) ──────────────────────────────────────────────────
 router.post("/", requireAdmin, async (req, res) => {
   try {
     const { username, password, ...employeeData } = req.body;
@@ -93,6 +130,7 @@ router.post("/", requireAdmin, async (req, res) => {
         .json({ error: "firstName, lastName, email, phone are required" });
     }
 
+    // Auto-generate employeeId if not provided
     if (!employeeData.employeeId) {
       const company = Company.findById(req.companyId);
       const count = Employee.countDocuments({ company: req.companyId });
@@ -100,9 +138,11 @@ router.post("/", requireAdmin, async (req, res) => {
     }
 
     employeeData.company = req.companyId;
+    employeeData.isActive = true;
 
     const employee = await Employee.create(employeeData);
 
+    // Generate QR code
     const company = Company.findById(req.companyId);
     const cardUrl = `${process.env.FRONTEND_URL}/verify/${company.slug}/${employee.employeeId}`;
     const qrCode = await QRCode.toDataURL(cardUrl, {
@@ -114,9 +154,11 @@ router.post("/", requireAdmin, async (req, res) => {
     employee.qrCode = qrCode;
     const saved = Employee.save(employee);
 
+    // Optionally create a login account
     let userCreated = false;
     if (username && password) {
-      if (companyAllowsEmployeeLogin(req.companyId)) {
+      const comp = Company.findById(req.companyId);
+      if (comp?.allowEmployeeLogin !== false) {
         await User.create({
           username,
           password,
@@ -149,8 +191,10 @@ router.post("/", requireAdmin, async (req, res) => {
   }
 });
 
+// ─── UPDATE employee (admin) ──────────────────────────────────────────────────
 router.put("/:id", requireAdmin, async (req, res) => {
   try {
+    // Strip fields that must never be updated directly
     const {
       username,
       password,
@@ -170,9 +214,10 @@ router.put("/:id", requireAdmin, async (req, res) => {
     );
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
+    // Generate QR code if somehow missing
     if (!employee.qrCode) {
-      const company = Company.findById(req.companyId);
-      const cardUrl = `${process.env.FRONTEND_URL}/verify/${company.slug}/${employee.employeeId}`;
+      const comp = Company.findById(req.companyId);
+      const cardUrl = `${process.env.FRONTEND_URL}/verify/${comp.slug}/${employee.employeeId}`;
       employee.qrCode = await QRCode.toDataURL(cardUrl, {
         errorCorrectionLevel: "H",
       });
@@ -186,6 +231,7 @@ router.put("/:id", requireAdmin, async (req, res) => {
   }
 });
 
+// ─── UPDATE own profile (employee) ───────────────────────────────────────────
 router.patch("/profile", (req, res) => {
   try {
     if (req.user.role === "admin") {
@@ -214,6 +260,21 @@ router.patch("/profile", (req, res) => {
   }
 });
 
+// ─── REACTIVATE employee (admin) ─────────────────────────────────────────────
+router.patch("/:id/reactivate", requireAdmin, (req, res) => {
+  try {
+    const employee = Employee.findOneAndUpdate(
+      { _id: req.params.id, company: req.companyId },
+      { isActive: true },
+    );
+    if (!employee) return res.status(404).json({ error: "Employee not found" });
+    res.json({ employee, message: "Employee reactivated successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── DEACTIVATE employee — soft delete (admin) ────────────────────────────────
 router.delete("/:id", requireAdmin, (req, res) => {
   try {
     const employee = Employee.findOneAndUpdate(
