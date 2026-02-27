@@ -16,7 +16,7 @@ import {
   MdCheckCircle,
 } from "react-icons/md";
 
-// ─── Theme color presets ──────────────────────────────────────────────────────
+//Theme color presets
 const THEME_COLORS = [
   { name: "Royal Blue", hex: "#1a56db" },
   { name: "Emerald", hex: "#059669" },
@@ -30,7 +30,6 @@ const THEME_COLORS = [
   { name: "Cyan", hex: "#0891b2" },
 ];
 
-// ─── Minimal styles — only what Bootstrap genuinely cannot do ─────────────────
 const STYLES = `
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -144,7 +143,7 @@ const STYLES = `
   }
 `;
 
-// ─── Logo Uploader ────────────────────────────────────────────────────────────
+//Logo Uploader
 function LogoUploader({ value, onChange, companyName }) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -299,7 +298,7 @@ function LogoUploader({ value, onChange, companyName }) {
   );
 }
 
-// ─── Department Manager ───────────────────────────────────────────────────────
+//Department Manager
 function DepartmentManager({ departments, onChange }) {
   const [newDept, setNewDept] = useState("");
 
@@ -380,7 +379,7 @@ function DepartmentManager({ departments, onChange }) {
   );
 }
 
-// ─── Main page ────────────────────────────────────────────────────────────────
+//Main page
 export default function CompanySettingsPage() {
   const { company, fetchMe } = useAuthStore();
   const [form, setForm] = useState({
@@ -487,7 +486,7 @@ export default function CompanySettingsPage() {
       <div className="cs-wrap" style={{ "--tc": tc }}>
         <style>{STYLES}</style>
 
-        {/* ── Page header ── */}
+        {/*  Page header  */}
         <div className="d-flex align-items-center gap-2 mb-4 cs-fadein">
           <div
             className="rounded flex-shrink-0"
@@ -511,9 +510,9 @@ export default function CompanySettingsPage() {
           </div>
         </div>
 
-        {/* ── Sidebar + Content grid ── */}
+        {/*  Sidebar + Content grid  */}
         <div className="row g-3 align-items-start">
-          {/* ── Sidebar ── */}
+          {/*  Sidebar  */}
           <div className="col-md-3" style={{ position: "sticky", top: 88 }}>
             {/* Nav card */}
             <div

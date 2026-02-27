@@ -13,7 +13,6 @@ import {
 
 const api = axios.create({ baseURL: "/api" });
 
-// ─── Minimal styles — only animations & card-specific things Bootstrap can't do
 const STYLES = `
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -79,7 +78,7 @@ const STYLES = `
   .cp-tab.off:hover { background: rgba(255,255,255,.2); color: #fff; }
 `;
 
-// ─── Safe date formatter ──────────────────────────────────────────────────
+//Safe date formatter
 function formatDate(value) {
   if (!value) return null;
   if (
@@ -92,7 +91,7 @@ function formatDate(value) {
   return d.toLocaleDateString("en-GB");
 }
 
-// ─── Main component ───────────────────────────────────────────────────────
+//Main component
 export default function CardPage() {
   const { companySlug, employeeId } = useParams();
   const [employee, setEmployee] = useState(null);
@@ -258,7 +257,7 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
     }
   };
 
-  // ── Loading state ────────────────────────────────────────────────────────
+  //Loading state
   if (loading)
     return (
       <Shell tc="#1a3a6b">
@@ -278,7 +277,7 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
       </Shell>
     );
 
-  // ── Error state ──────────────────────────────────────────────────────────
+  //Error state
   if (error)
     return (
       <Shell tc="#0f172a">
@@ -328,7 +327,7 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
       <div className="cp w-100" style={{ maxWidth: 440, "--tc": tc }}>
         <style>{STYLES}</style>
 
-        {/* ── Pill badge ── */}
+        {/*  Pill badge  */}
         <div className="text-center mb-3 cp-rise-1">
           <span className="cp-pill">
             <MdCreditCard size={15} style={{ color: ac }} />
@@ -336,7 +335,7 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
           </span>
         </div>
 
-        {/* ── Name & title ── */}
+        {/*  Name & title  */}
         <div className="text-center mb-4 cp-rise-2">
           <div
             className="fw-bold text-white"
@@ -352,7 +351,7 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
           </div>
         </div>
 
-        {/* ── Front / Back toggle ── */}
+        {/*  Front / Back toggle  */}
         <div className="d-flex justify-content-center gap-2 mb-3">
           {[
             { id: "front", label: "Front", Icon: MdFlipToFront },
@@ -370,7 +369,7 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
           ))}
         </div>
 
-        {/* ── Card face ── */}
+        {/*  Card face  */}
         <div className="cp-rise-3">
           <div className="cp-card-wrap">
             {cardSide === "front" ? (
@@ -390,7 +389,7 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
           </div>
         </div>
 
-        {/* ── Action buttons ── */}
+        {/*  Action buttons  */}
         <div className="d-flex gap-2 mt-4 cp-rise-4">
           <button
             className="cp-action"
@@ -425,7 +424,6 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e8edf2; -webkit-prin
   );
 }
 
-// ─── Front face — pixel-perfect card, inline styles must stay ─────────────
 function FrontFace({ e, tc, ac, logo, coName, joinYear, expYear, initials }) {
   return (
     <div
@@ -726,7 +724,7 @@ function FrontFace({ e, tc, ac, logo, coName, joinYear, expYear, initials }) {
   );
 }
 
-// ─── Back face — pixel-perfect card, inline styles must stay ──────────────
+//Back face — pixel-perfect card, inline styles must stay
 function BackFace({ e, tc, ac, coName }) {
   return (
     <div
@@ -933,7 +931,7 @@ function BackFace({ e, tc, ac, coName }) {
   );
 }
 
-// ─── Shell — page background, dynamic gradient must stay inline ───────────
+//Shell — page background, dynamic gradient must stay inline
 function Shell({ children, tc }) {
   return (
     <div
@@ -975,7 +973,7 @@ function Shell({ children, tc }) {
   );
 }
 
-// ─── Spinner ──────────────────────────────────────────────────────────────
+//Spinner
 function Spin({ size = 20 }) {
   return (
     <span
