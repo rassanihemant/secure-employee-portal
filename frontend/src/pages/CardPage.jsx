@@ -550,7 +550,7 @@ function FrontFace({ e, tc, ac, logo, coName, joinYear, expYear, initials }) {
               fontFamily: "monospace",
             }}
           >
-            {String(joinYear).slice(2)}/{String(expYear).slice(2)}
+            {String(joinYear).slice(0)}-{String(expYear).slice(0)}
           </div>
         </div>
       </div>
