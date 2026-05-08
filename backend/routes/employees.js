@@ -11,9 +11,20 @@ import {
 } from "../middleware/auth.js";
 
 const router = express.Router();
+
+/**
+ * MIDDLEWARE SETUP:
+ * All routes in this file require a valid token (authenticate)
+ * and ensure the user can only access data from their own company (companyIsolation).
+ */
 router.use(authenticate, companyIsolation);
 
-// ─── GET all employees (admin) ────────────────────────────────────────────────
+// ─── GET all employees (admin)
+/**
+ * FETCH EMPLOYEES:
+ * Supports filtering by department, status, and a general search string.
+ * Implements pagination logic (page/limit) and returns total count for the frontend.
+ */
 router.get("/", requireAdmin, (req, res) => {
   try {
     const { department, search, page = 1, limit = 20, status } = req.query;
@@ -26,7 +37,6 @@ router.get("/", requireAdmin, (req, res) => {
     // Status filter: "active" | "inactive" | "all" (or missing = all)
     if (status === "active") where.isActive = true;
     else if (status === "inactive") where.isActive = false;
-    // "all" or missing → no isActive filter, returns everyone
 
     if (department) where.department = department;
 
@@ -61,7 +71,12 @@ router.get("/", requireAdmin, (req, res) => {
   }
 });
 
-// ─── GET employee's own profile ───────────────────────────────────────────────
+// ─── GET employee's own profile
+/**
+ * SELF PROFILE:
+ * Allows an employee to fetch their own record using the 'employeeRef'
+ * stored in their JWT token.
+ */
 router.get("/profile", (req, res) => {
   try {
     if (req.user.role === "admin") {
@@ -75,8 +90,12 @@ router.get("/profile", (req, res) => {
   }
 });
 
-// ─── PERMANENT DELETE ─────────────────────────────────────────────────────────
-// ⚠️ Must be defined BEFORE /:id or Express will treat "permanent" as an id param
+// ─── PERMANENT DELETE
+/**
+ * HARD DELETE:
+ * Completely removes an employee and their associated user account
+ * from the database. This cannot be undone.
+ */
 router.delete("/:id/permanent", requireAdmin, (req, res) => {
   try {
     // Verify employee belongs to this company
@@ -86,8 +105,7 @@ router.delete("/:id/permanent", requireAdmin, (req, res) => {
     });
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
-    // Delete linked user account first (foreign key cascade may cover this,
-    // but being explicit is safer)
+    // Delete linked user account first to maintain data integrity
     db.prepare(`DELETE FROM users WHERE employee_ref = ?`).run(employee.id);
 
     // Hard delete the employee row
@@ -100,7 +118,11 @@ router.delete("/:id/permanent", requireAdmin, (req, res) => {
   }
 });
 
-// ─── GET single employee by ID (admin) ───────────────────────────────────────
+// ─── GET single employee by ID (admin)
+/**
+ * FETCH SINGLE:
+ * Returns the full details of one specific employee.
+ */
 router.get("/:id", requireAdmin, (req, res) => {
   try {
     const employee = Employee.findOne({
@@ -114,7 +136,15 @@ router.get("/:id", requireAdmin, (req, res) => {
   }
 });
 
-// ─── CREATE employee (admin) ──────────────────────────────────────────────────
+// ─── CREATE employee (admin)
+/**
+ * REGISTRATION:
+ * 1. Validates required fields.
+ * 2. Generates a unique Employee ID if not provided.
+ * 3. Creates the employee record.
+ * 4. Generates a unique QR Code pointing to the verification URL.
+ * 5. Optionally creates a User login account if credentials are provided.
+ */
 router.post("/", requireAdmin, async (req, res) => {
   try {
     const { username, password, ...employeeData } = req.body;
@@ -130,7 +160,7 @@ router.post("/", requireAdmin, async (req, res) => {
         .json({ error: "firstName, lastName, email, phone are required" });
     }
 
-    // Auto-generate employeeId if not provided
+    // Auto-generate employeeId if not provided (e.g., TECH-EMP-005)
     if (!employeeData.employeeId) {
       const company = Company.findById(req.companyId);
       const count = Employee.countDocuments({ company: req.companyId });
@@ -142,7 +172,7 @@ router.post("/", requireAdmin, async (req, res) => {
 
     const employee = await Employee.create(employeeData);
 
-    // Generate QR code
+    // Generate QR code for ID card verification
     const company = Company.findById(req.companyId);
     const cardUrl = `${process.env.FRONTEND_URL}/verify/${company.slug}/${employee.employeeId}`;
     const qrCode = await QRCode.toDataURL(cardUrl, {
@@ -154,7 +184,7 @@ router.post("/", requireAdmin, async (req, res) => {
     employee.qrCode = qrCode;
     const saved = Employee.save(employee);
 
-    // Optionally create a login account
+    // Optionally create a login account if the company allows it
     let userCreated = false;
     if (username && password) {
       const comp = Company.findById(req.companyId);
@@ -191,10 +221,16 @@ router.post("/", requireAdmin, async (req, res) => {
   }
 });
 
-// ─── UPDATE employee (admin) ──────────────────────────────────────────────────
+// ─── UPDATE employee (admin)
+/**
+ * ADMIN UPDATE:
+ * Updates employee data. It strips out sensitive/system fields like
+ * 'password' or 'company_id' to prevent unauthorized escalation.
+ * Also regenerates the QR code if it is missing.
+ */
 router.put("/:id", requireAdmin, async (req, res) => {
   try {
-    // Strip fields that must never be updated directly
+    // Strip fields that must never be updated directly via this endpoint
     const {
       username,
       password,
@@ -214,7 +250,7 @@ router.put("/:id", requireAdmin, async (req, res) => {
     );
     if (!employee) return res.status(404).json({ error: "Employee not found" });
 
-    // Generate QR code if somehow missing
+    // Ensure QR code exists
     if (!employee.qrCode) {
       const comp = Company.findById(req.companyId);
       const cardUrl = `${process.env.FRONTEND_URL}/verify/${comp.slug}/${employee.employeeId}`;
@@ -231,7 +267,12 @@ router.put("/:id", requireAdmin, async (req, res) => {
   }
 });
 
-// ─── UPDATE own profile (employee) ───────────────────────────────────────────
+// ─── UPDATE own profile (employee)
+/**
+ * LIMITED SELF-UPDATE:
+ * Restricts employees to only updating their bio, profile picture,
+ * and contact details. They cannot change their job title or status.
+ */
 router.patch("/profile", (req, res) => {
   try {
     if (req.user.role === "admin") {
@@ -260,7 +301,11 @@ router.patch("/profile", (req, res) => {
   }
 });
 
-// ─── REACTIVATE employee (admin) ─────────────────────────────────────────────
+// ─── REACTIVATE employee (admin)
+/**
+ * RESTORE STATUS:
+ * Switches an employee's isActive status back to true.
+ */
 router.patch("/:id/reactivate", requireAdmin, (req, res) => {
   try {
     const employee = Employee.findOneAndUpdate(
@@ -275,6 +320,11 @@ router.patch("/:id/reactivate", requireAdmin, (req, res) => {
 });
 
 // ─── DEACTIVATE employee — soft delete (admin) ────────────────────────────────
+/**
+ * SOFT DELETE:
+ * Instead of removing the row, it marks the employee as inactive.
+ * This preserves history while removing them from active lists.
+ */
 router.delete("/:id", requireAdmin, (req, res) => {
   try {
     const employee = Employee.findOneAndUpdate(
