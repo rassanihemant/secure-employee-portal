@@ -249,7 +249,7 @@ git --version
 ### Step 1: Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/rassanihemant/secure-employee-portal
 ```
 
 Navigate into the project directory:
@@ -520,7 +520,7 @@ Potential improvements include:
 
 Technologies: React.js, Node.js, Express.js, SQLite.
 
-GitHub: YOUR_GITHUB_PROFILE_OR_REPOSITORY_URL
+GitHub: https://github.com/rassanihemant/secure-employee-portal
 
 ---
 
